@@ -443,30 +443,97 @@ object ShizukuInjector {
         relAnchorY = y
     }
 
-    /** 悬停移动（异步）：拖动时由 MouseEngine 按固定节拍调用，不阻塞、不丢帧 */
+    // ==================== 位移事件的发送方式（诊断档） ====================
+    // 0 = 悬停 + 相对轴（1.8.1 默认）  1 = 按下态 MOVE + 相对轴（指针被捕获时的正解）
+    // 2 = 悬停 + 绝对坐标（1.8.0 行为） 3 = 按下态 MOVE + 绝对坐标
+    // 为什么要有这一档：模拟器里按钮能用、位移不动，说明事件进得去、只有移动这一发不被接受。
+    // 「被系统拒收」和「送进去了但目标不认」要靠发送/被拒计数区分，不能靠猜。
+    const val MOVE_HOVER_REL = 0
+    const val MOVE_MOVE_REL = 1
+    const val MOVE_HOVER_ABS = 2
+    const val MOVE_MOVE_ABS = 3
+
+    @Volatile
+    var moveMode: Int = MOVE_HOVER_REL
+
+    @Volatile
+    var moveSends: Int = 0
+
+    @Volatile
+    var moveRejects: Int = 0
+
+    @Volatile
+    var moveLastCostMs: Long = 0L
+
+    fun resetMoveStats() {
+        moveSends = 0
+        moveRejects = 0
+        moveLastCostMs = 0L
+    }
+
+    fun moveModeName(): String = when (moveMode) {
+        MOVE_MOVE_REL -> "MOVE+rel"
+        MOVE_HOVER_ABS -> "HOVER"
+        MOVE_MOVE_ABS -> "MOVE"
+        else -> "HOVER+rel"
+    }
+
+    private fun buildMove(x: Float, y: Float, buttonState: Int, downTime: Long): MotionEvent {
+        val now = SystemClock.uptimeMillis()
+        val useRel = moveMode == MOVE_HOVER_REL || moveMode == MOVE_MOVE_REL
+        val rx: Float
+        val ry: Float
+        if (useRel) {
+            val d = relStep(x, y)
+            rx = d.first
+            ry = d.second
+        } else {
+            // 绝对档也要把锚点推平，否则切回相对档会补发一段巨大位移
+            relAnchorX = x
+            relAnchorY = y
+            rx = 0f
+            ry = 0f
+        }
+        val down = if (downTime == 0L) now else downTime
+        return when (moveMode) {
+            MOVE_HOVER_REL -> mouseEvent(
+                MotionEvent.ACTION_HOVER_MOVE, x, y, 0, 0L, now, hover = true, relX = rx, relY = ry
+            )
+            MOVE_HOVER_ABS -> mouseEvent(
+                MotionEvent.ACTION_HOVER_MOVE, x, y, 0, 0L, now, hover = true
+            )
+            MOVE_MOVE_ABS -> mouseEvent(MotionEvent.ACTION_MOVE, x, y, buttonState, down, now)
+            else -> mouseEvent(
+                MotionEvent.ACTION_MOVE, x, y, buttonState, down, now, relX = rx, relY = ry
+            )
+        }
+    }
+
+    private fun countMove(ok: Boolean, costMs: Long) {
+        moveSends++
+        if (!ok) moveRejects++
+        moveLastCostMs = costMs
+    }
+
+    /** 位移（异步）：拖动时由 MouseEngine 按固定节拍调用，不阻塞、不丢帧 */
     @Synchronized
     fun mouseMove(x: Float, y: Float): Boolean {
-        val now = SystemClock.uptimeMillis()
         hoverActive = true
-        val (rx, ry) = relStep(x, y)
-        return injectAsync(
-            mouseEvent(MotionEvent.ACTION_HOVER_MOVE, x, y, 0, 0L, now, hover = true,
-                relX = rx, relY = ry)
-        )
+        val t0 = SystemClock.uptimeMillis()
+        val ok = injectAsync(buildMove(x, y, 0, 0L))
+        countMove(ok, SystemClock.uptimeMillis() - t0)
+        return ok
     }
 
 
-    /** 同步悬停移动：松手定格用，等系统分发完再返回，保证最终位置一定落地 */
+    /** 同步位移：松手定格用，等系统分发完再返回，保证最终位置一定落地 */
     @Synchronized
     fun mouseMoveSync(x: Float, y: Float): Boolean {
-        val now = SystemClock.uptimeMillis()
         hoverActive = true
-        val (rx, ry) = relStep(x, y)
-        return injectMode(
-            mouseEvent(MotionEvent.ACTION_HOVER_MOVE, x, y, 0, 0L, now, hover = true,
-                relX = rx, relY = ry),
-            MODE_WAIT_FOR_RESULT
-        )
+        val t0 = SystemClock.uptimeMillis()
+        val ok = injectMode(buildMove(x, y, 0, 0L), MODE_WAIT_FOR_RESULT)
+        countMove(ok, SystemClock.uptimeMillis() - t0)
+        return ok
     }
 
     /** 一次完整点击：悬停对齐 → 按下 → 90ms → 抬起（再补一发抬起兜底） */
@@ -649,20 +716,18 @@ object ShizukuInjector {
     /** 按住某个鼠标键状态下的移动（拖拽选择/拖动窗口），节拍线程用：等到分发再返回 */
     @Synchronized
     fun mouseDragSync(x: Float, y: Float, button: Int = MotionEvent.BUTTON_PRIMARY): Boolean {
-        val now = SystemClock.uptimeMillis()
-        val down = if (mouseDownTime == 0L) now else mouseDownTime
-        val (rx, ry) = relStep(x, y)
-        return injectResult(mouseEvent(MotionEvent.ACTION_MOVE, x, y, button, down, now,
-            relX = rx, relY = ry))
+        val t0 = SystemClock.uptimeMillis()
+        val ok = injectResult(buildMove(x, y, button, mouseDownTime))
+        countMove(ok, SystemClock.uptimeMillis() - t0)
+        return ok
     }
 
     /** 同上，不等待回执的版本（一次性同步位置时用） */
     @Synchronized
     fun mouseDrag(x: Float, y: Float, button: Int = MotionEvent.BUTTON_PRIMARY): Boolean {
-        val now = SystemClock.uptimeMillis()
-        val down = if (mouseDownTime == 0L) now else mouseDownTime
-        val (rx, ry) = relStep(x, y)
-        return injectAsync(mouseEvent(MotionEvent.ACTION_MOVE, x, y, button, down, now,
-            relX = rx, relY = ry))
+        val t0 = SystemClock.uptimeMillis()
+        val ok = injectAsync(buildMove(x, y, button, mouseDownTime))
+        countMove(ok, SystemClock.uptimeMillis() - t0)
+        return ok
     }
 }

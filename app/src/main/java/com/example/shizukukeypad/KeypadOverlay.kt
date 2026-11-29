@@ -267,6 +267,11 @@ class KeypadOverlay(private val context: Context) {
     @Volatile
     private var cloudMouse = false
 
+    /** 诊断 HUD（只在相对档出现）：点一下切换位移发送方式，用来判「被拒」还是「发进去没人认」 */
+    private var diagHud: TextView? = null
+    private var diagHudParams: WindowManager.LayoutParams? = null
+    private val diagTick = Runnable { refreshDiagHud() }
+
     /** 相对位移：触控板只产增量、事件带 AXIS_RELATIVE。开着时即使直通也按相对走 */
     private var mouseRelative = false
 
@@ -504,6 +509,65 @@ class KeypadOverlay(private val context: Context) {
         }
     }
 
+    // ==================== 诊断 HUD ====================
+
+    /**
+     * 只在相对档显示。一行字，两件事：这一版位移是怎么发的、发了多少被拒了多少。
+     * 点一下换一种发送方式，被拒数归零重计 —— 用户拖一次就能看出哪一档能跟手。
+     */
+    private fun showDiagHud() {
+        if (diagHud != null) return
+        val tv = TextView(themeCtx).apply {
+            setTextColor(0xFFFFFFFF.toInt())
+            textSize = 10f
+            setPadding(dp(6), dp(3), dp(6), dp(3))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(4).toFloat()
+                setColor(0xCC000000.toInt())
+            }
+            setOnClickListener {
+                // 0 → 1 → 2 → 3 → 0：悬停+相对 / 按下态MOVE+相对 / 悬停绝对 / 按下态MOVE绝对
+                ShizukuInjector.moveMode = (ShizukuInjector.moveMode + 1) % 4
+                ShizukuInjector.resetMoveStats()
+                MouseEngine.invalidatePosition()
+                ShizukuInjector.resetRelativeAnchor()
+                refreshDiagHud()
+                toast(getString(R.string.toast_move_mode, ShizukuInjector.moveModeName()))
+            }
+        }
+        val p = windowParams().apply {
+            width = WindowManager.LayoutParams.WRAP_CONTENT
+            height = WindowManager.LayoutParams.WRAP_CONTENT
+            flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+            x = dp(8)
+            y = dp(96)
+        }
+        runCatching { wm.addView(tv, p) }
+        diagHud = tv
+        diagHudParams = p
+        refreshDiagHud()
+    }
+
+    private fun refreshDiagHud() {
+        val tv = diagHud ?: return
+        val sent = ShizukuInjector.moveSends
+        val rej = ShizukuInjector.moveRejects
+        val cost = ShizukuInjector.moveLastCostMs
+        tv.text = getString(
+            R.string.diag_hud_text, ShizukuInjector.moveModeName(), sent, rej, cost
+        )
+        ui.removeCallbacks(diagTick)
+        ui.postDelayed(diagTick, 500)
+    }
+
+    private fun removeDiagHud() {
+        ui.removeCallbacks(diagTick)
+        diagHud?.let { v -> runCatching { wm.removeView(v) } }
+        diagHud = null
+        diagHudParams = null
+    }
+
     /** 相对位移开关（主页）：开启后触控板改走相对累积，注入事件带 AXIS_RELATIVE */
     fun setMouseRelative(on: Boolean) {
         if (mouseRelative == on) return
@@ -511,12 +575,19 @@ class KeypadOverlay(private val context: Context) {
         applyPadTouchability()
         ShizukuInjector.resetRelativeAnchor()
         MouseEngine.invalidatePosition()
+        // 相对档才挂诊断 HUD：正常用户看不到，验证阶段能一眼看出「发了/被拒」
+        if (on) {
+            showDiagHud()
+        } else {
+            removeDiagHud()
+        }
         toast(getString(
             if (on) R.string.toast_mouse_relative_on else R.string.toast_mouse_relative_off
         ))
     }
 
     fun hide() {
+        removeDiagHud()
         dialog?.dismiss()
         dialog = null
         releaseHotKeys()

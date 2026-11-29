@@ -74,6 +74,8 @@
     <string name="help_q5_title">Shizuku 或悬浮窗权限未就绪</string>
     <string name="help_q5_body">状态卡两个圆点都变绿才可用。\n· Shizuku 需要 11 以上版本，手机重启后要重新启动 Shizuku。\n· 未授权时点「授权 Shizuku」；未授予悬浮窗时点「授予悬浮窗权限」。</string>
     <string name="help_q6_title">修改按键位置、大小和键值</string>
+    <string name="diag_hud_text">位移：%1$s  发 %2$d 拒 %3$d %4$dms</string>
+    <string name="toast_move_mode">位移发送方式：%1$s</string>
     <string name="mouse_relative_title">相对鼠标（模拟器/串流）</string>
     <string name="mouse_relative_desc">开：触控板只产位移增量，注入事件像真鼠标一样带相对轴 \u2014\u2014 独占指针（pointer capture）的目标读的就是这个。Winlator／盖世／串流客户端里光标不跟手时开它
 关：行为不变，「云游戏鼠标（坐标直通）」开着时仍按绝对坐标走</string>

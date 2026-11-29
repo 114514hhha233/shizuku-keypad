@@ -74,6 +74,8 @@
     <string name="help_q5_title">Shizuku or overlay permission is not ready</string>
     <string name="help_q5_body">Both dots on the status card must be green.\n· Shizuku requires version 11 or newer, and must be started again after a reboot.\n· Tap “Authorize Shizuku” when unauthorized, and “Grant overlay permission” when it is not granted.</string>
     <string name="help_q6_title">Change key position, size and key code</string>
+    <string name="diag_hud_text">move: %1$s  sent %2$d  rejected %3$d  %4$dms</string>
+    <string name="toast_move_mode">Move transport: %1$s</string>
     <string name="mouse_relative_title">Relative mouse (emulators / streaming)</string>
     <string name="mouse_relative_desc">On: the touchpad only produces movement deltas, and every injected mouse event carries a relative axis the way a real mouse does \u2014 that is what pointer-capturing targets read\nOff: nothing changes; \u201cCloud-gaming mouse (pass-through)\u201d keeps winning when it is on\nTurn this on for Winlator / GameHub / GameNative and streaming clients where the cursor would not follow</string>
     <string name="mouse_guide_entry">How to move the cursor? 60-second guide ›</string>
