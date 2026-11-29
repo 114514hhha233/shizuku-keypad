@@ -526,8 +526,8 @@ class KeypadOverlay(private val context: Context) {
                 setColor(0xCC000000.toInt())
             }
             setOnClickListener {
-                // 0 → 1 → 2 → 3 → 0：悬停+相对 / 按下态MOVE+相对 / 悬停绝对 / 按下态MOVE绝对
-                ShizukuInjector.moveMode = (ShizukuInjector.moveMode + 1) % 4
+                // 依次：悬停+相对 / MOVE+相对 / 悬停绝对 / MOVE绝对 / 伪拖动
+                ShizukuInjector.nextMoveMode()
                 ShizukuInjector.resetMoveStats()
                 MouseEngine.invalidatePosition()
                 ShizukuInjector.resetRelativeAnchor()

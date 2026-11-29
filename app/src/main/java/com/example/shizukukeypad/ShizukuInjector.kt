@@ -452,6 +452,9 @@ object ShizukuInjector {
     const val MOVE_MOVE_REL = 1
     const val MOVE_HOVER_ABS = 2
     const val MOVE_MOVE_ABS = 3
+    // 伪拖动：发「按住左键的 MOVE」但不先发 DOWN。有些目标只在「有按键按着」时才搬光标，
+    // 纯悬停它当噪声丢掉；真有应用把光标只在按键态下更新的，这一档就是给它的。
+    const val MOVE_DRAG_FAKE = 4
 
     @Volatile
     var moveMode: Int = MOVE_HOVER_REL
@@ -475,7 +478,14 @@ object ShizukuInjector {
         MOVE_MOVE_REL -> "MOVE+rel"
         MOVE_HOVER_ABS -> "HOVER"
         MOVE_MOVE_ABS -> "MOVE"
+        MOVE_DRAG_FAKE -> "MOVE+btn"
         else -> "HOVER+rel"
+    }
+
+    /** HUD 点一下切一档，共 5 档 */
+    fun nextMoveMode(): Int {
+        moveMode = (moveMode + 1) % 5
+        return moveMode
     }
 
     private fun buildMove(x: Float, y: Float, buttonState: Int, downTime: Long): MotionEvent {
@@ -503,6 +513,10 @@ object ShizukuInjector {
                 MotionEvent.ACTION_HOVER_MOVE, x, y, 0, 0L, now, hover = true
             )
             MOVE_MOVE_ABS -> mouseEvent(MotionEvent.ACTION_MOVE, x, y, buttonState, down, now)
+            MOVE_DRAG_FAKE -> mouseEvent(
+                MotionEvent.ACTION_MOVE, x, y, MotionEvent.BUTTON_PRIMARY, down, now,
+                relX = rx, relY = ry
+            )
             else -> mouseEvent(
                 MotionEvent.ACTION_MOVE, x, y, buttonState, down, now, relX = rx, relY = ry
             )
