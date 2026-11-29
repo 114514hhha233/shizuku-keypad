@@ -74,6 +74,9 @@
     <string name="help_q5_title">Shizuku 或悬浮窗权限未就绪</string>
     <string name="help_q5_body">状态卡两个圆点都变绿才可用。\n· Shizuku 需要 11 以上版本，手机重启后要重新启动 Shizuku。\n· 未授权时点「授权 Shizuku」；未授予悬浮窗时点「授予悬浮窗权限」。</string>
     <string name="help_q6_title">修改按键位置、大小和键值</string>
+    <string name="mouse_relative_title">相对鼠标（模拟器/串流）</string>
+    <string name="mouse_relative_desc">开：触控板只产位移增量，注入事件像真鼠标一样带相对轴 \u2014\u2014 独占指针（pointer capture）的目标读的就是这个。Winlator／盖世／串流客户端里光标不跟手时开它
+关：行为不变，「云游戏鼠标（坐标直通）」开着时仍按绝对坐标走</string>
     <string name="mouse_guide_entry">鼠标怎么动？看 60 秒教程 ›</string>
     <string name="help_q9_title">鼠标怎么移动：三种方式</string>
     <string name="help_q9_body">光标只有一个，位置三种共用，可以同时开着，用哪个看场景：\n\n1. 触控板（工具栏 ↖）\n点开后屏幕上多一块小盘面，在上面拖，光标相对移动、灵敏度滑条起作用；没拖动过的轻点=左键单击，左键处于按住状态时轻点=松开。适合需要精细瞄准、又不想让手指挡住视野的场景。\n\n2. 全屏跟手（工具栏 ◈ 多点触控）\n开了多点触控，整块屏幕就是触控板：手指在哪光标在哪，1:1 不放大。它靠旁听触摸屏驱动，游戏收到的仍是原生触摸，不抢手势。适合云游戏，代价是手指会挡住画面。\n\n3. 鼠标摇杆（摇杆的第三档「鼠标模式」）\n盘面本身就是触控板：按下即按住、滑动即移动，一根手指就完成「按住开火 + 滑动瞄准」。按住时注入什么可在编辑里改（左/右/中键或自定义键值）。适合 FPS 边走边打。\n\n注意：只有「云游戏鼠标（坐标直通）」打开时才是 1:1 直通；关掉时触控板和全屏都按相对增量走，灵敏度滑条生效。</string>
@@ -208,6 +211,8 @@
     <string name="toast_mouse_pad_hint">按住触控板拖动移动鼠标，点一下触控板即点击</string>
     <string name="touchpad_hint">单指拖动·轻点左键\n双指点按右键·双指滑动滚轮\n长按切换左键按住</string>
     <string name="toast_left_held">左键已按住，轻点触控板或这个键松开</string>
+    <string name="toast_mouse_relative_on">已切到相对位移：触控板发增量，和真鼠标一致</string>
+    <string name="toast_mouse_relative_off">已关闭相对位移：回到默认（直通开着时按直通走）</string>
     <string name="toast_cloud_mouse_on">云游戏鼠标已开：光标 1:1 跟手，长按左键即按住</string>
     <string name="toast_cloud_mouse_off">云游戏鼠标已关：恢复相对滑动 + 灵敏度</string>
     <string name="toast_cloud_mouse_need_hot">全屏跟手需要打开工具栏「◈ 多点触控」：那时整屏由旁听驱动，触摸照样落给游戏；不开只能用触控板拖</string>

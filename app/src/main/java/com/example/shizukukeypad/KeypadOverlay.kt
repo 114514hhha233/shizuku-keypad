@@ -267,6 +267,12 @@ class KeypadOverlay(private val context: Context) {
     @Volatile
     private var cloudMouse = false
 
+    /** 相对位移：触控板只产增量、事件带 AXIS_RELATIVE。开着时即使直通也按相对走 */
+    private var mouseRelative = false
+
+    /** 触控板走「绝对直通」的唯一判定：直通开着，且没有要求走相对 */
+    private val padAbsolute: Boolean get() = cloudMouse && !mouseRelative
+
     /** 鼠标摇杆（stickMode=2）按住中：节拍线程据此把移动发成拖动而不是悬停 */
     @Volatile
     private var mouseJoyHeld = false
@@ -455,6 +461,7 @@ class KeypadOverlay(private val context: Context) {
         keyAlpha = KeyStore.loadAlpha(context) / 100f
         mouseGain = KeyStore.loadMouseGain(context) / 100f
         cloudMouse = KeyStore.loadCloudMouse(context)
+        mouseRelative = KeyStore.loadMouseRelative(context)
         oneKeyOn = KeyStore.loadOneKeyOn(context)
         gameKeyboardOn = KeyStore.loadGameKeyboard(context)
         hotMode = KeyStore.loadHotMode(context)
@@ -495,6 +502,18 @@ class KeypadOverlay(private val context: Context) {
         if (on && !hotMode) {
             ui.postDelayed({ toast(getString(R.string.toast_cloud_mouse_need_hot)) }, 900)
         }
+    }
+
+    /** 相对位移开关（主页）：开启后触控板改走相对累积，注入事件带 AXIS_RELATIVE */
+    fun setMouseRelative(on: Boolean) {
+        if (mouseRelative == on) return
+        mouseRelative = on
+        applyPadTouchability()
+        ShizukuInjector.resetRelativeAnchor()
+        MouseEngine.invalidatePosition()
+        toast(getString(
+            if (on) R.string.toast_mouse_relative_on else R.string.toast_mouse_relative_off
+        ))
     }
 
     fun hide() {
@@ -1171,7 +1190,7 @@ class KeypadOverlay(private val context: Context) {
     private fun applyPadTouchability() {
         val v = dragLayer ?: return
         val p = dragParams ?: return
-        val fullScreen = cloudMouse && hotMode && !editMode
+        val fullScreen = cloudMouse && hotMode && !editMode && !mouseRelative
         val flags = if (fullScreen) {
             p.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
         } else {
@@ -1399,7 +1418,7 @@ class KeypadOverlay(private val context: Context) {
             st.lastX = screenX
             st.lastY = screenY
             if (abs(stepX) < 0.01f && abs(stepY) < 0.01f) return
-            val gain = if (cloudMouse) 1f else mouseGain
+            val gain = if (padAbsolute) 1f else mouseGain
             synchronized(padLock) {
                 mouseX = (mouseX + stepX * gain).coerceIn(0f, (screenW - 1).toFloat())
                 mouseY = (mouseY + stepY * gain).coerceIn(0f, (screenH - 1).toFloat())
@@ -2137,7 +2156,7 @@ class KeypadOverlay(private val context: Context) {
             hotCursorTravel[id] = travel
             if (travel > touchSlop) hotCursorMoved.add(id)
             if (id !in hotCursorMoved) return
-            if (cloudMouse) {
+            if (padAbsolute) {
                 // 云游戏鼠标：手指在哪，光标就在哪（1:1 直通，不累积、不放大）
                 mouseX = x.coerceIn(0f, (screenW - 1).toFloat())
                 mouseY = y.coerceIn(0f, (screenH - 1).toFloat())
@@ -2187,7 +2206,7 @@ class KeypadOverlay(private val context: Context) {
         }
         // 云游戏鼠标：整屏都是触控板。没按到摇杆/按键的手指就当「光标手指」，
         // 绝对坐标直通（手指在哪，光标就在哪）；触摸照旧直通给游戏，一个像素都不抢。
-        if (cloudMouse && mouseOn && !hitKey) {
+        if (padAbsolute && mouseOn && !hitKey) {
             hotCursorLast[id] = PointF(x, y)
             hotCursorTravel[id] = 0f
         }
@@ -3603,6 +3622,7 @@ class KeypadOverlay(private val context: Context) {
         }
         MouseEngine.setTarget(mouseX, mouseY)
         MouseEngine.invalidatePosition()
+        ShizukuInjector.resetRelativeAnchor()
         MouseEngine.start()
     }
 
@@ -3719,7 +3739,7 @@ class KeypadOverlay(private val context: Context) {
             if (!padDragMoved) return true
             val gain = mouseGain
             synchronized(padLock) {
-                if (cloudMouse) {
+                if (padAbsolute) {
                     mouseX = x.coerceIn(0f, (screenW - 1).toFloat())
                     mouseY = y.coerceIn(0f, (screenH - 1).toFloat())
                 } else {
@@ -3751,7 +3771,7 @@ class KeypadOverlay(private val context: Context) {
         if (abs(dx) + abs(dy) > 1f) padDragMoved = true
         if (!padDragMoved) return
         val gain = mouseGain
-        if (cloudMouse) {
+        if (padAbsolute) {
             mouseX = x.coerceIn(0f, (screenW - 1).toFloat())
             mouseY = y.coerceIn(0f, (screenH - 1).toFloat())
         } else {

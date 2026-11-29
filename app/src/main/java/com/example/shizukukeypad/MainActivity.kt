@@ -123,6 +123,7 @@ class MainActivity : Activity() {
         setupAlphaSlider()
         setupMouseGainSlider()
         setupCloudMouseSwitch()
+        setupMouseRelativeSwitch()
         setupBlockImeSwitch()
         setupPresetButtons()
 
@@ -292,19 +293,48 @@ class MainActivity : Activity() {
     /** 云游戏鼠标：坐标直通 + 左键长按按住。开着时灵敏度滑条不再起作用 */
     private fun setupCloudMouseSwitch() {
         val sw = findViewById<MaterialSwitch>(R.id.swCloudMouse)
-        val gainSlider = findViewById<Slider>(R.id.seekMouseGain)
         val saved = KeyStore.loadCloudMouse(this)
         sw.isChecked = saved
-        gainSlider.isEnabled = !saved
+        syncGainEnabled()
         sw.setOnCheckedChangeListener { _, checked ->
             KeyStore.saveCloudMouse(this, checked)
-            gainSlider.isEnabled = !checked
+            syncGainEnabled()
             if (OverlayService.overlayShowing) {
                 // 浮层在跑：交给它自己弹提示，切换立即生效
                 OverlayService.current?.setCloudMouse(checked)
             } else {
                 toast(getString(
                     if (checked) R.string.toast_cloud_mouse_on else R.string.toast_cloud_mouse_off
+                ))
+            }
+        }
+    }
+
+    /**
+     * 灵敏度滑条什么时候有用：只有「按增量搬光标」才算灵敏度。
+     * 绝对直通不做放大 —— 但只要相对位移开着，就还是增量，滑条继续有效。
+     */
+    private fun syncGainEnabled() {
+        val passThrough = KeyStore.loadCloudMouse(this) && !KeyStore.loadMouseRelative(this)
+        findViewById<Slider>(R.id.seekMouseGain).isEnabled = !passThrough
+    }
+
+    /**
+     * 相对位移：触控板只产增量，注入事件带 AXIS_RELATIVE（真鼠标语义）。
+     * 给独占指针的模拟器 / 串流客户端用 —— 那些目标读的是相对轴，不是绝对坐标。
+     */
+    private fun setupMouseRelativeSwitch() {
+        val sw = findViewById<MaterialSwitch>(R.id.swMouseRelative)
+        sw.isChecked = KeyStore.loadMouseRelative(this)
+        sw.setOnCheckedChangeListener { _, checked ->
+            KeyStore.saveMouseRelative(this, checked)
+            syncGainEnabled()
+            if (OverlayService.overlayShowing) {
+                OverlayService.current?.setMouseRelative(checked)
+            } else {
+                toast(getString(
+                    if (checked) R.string.toast_mouse_relative_on
+                    else R.string.toast_mouse_relative_off
                 ))
             }
         }

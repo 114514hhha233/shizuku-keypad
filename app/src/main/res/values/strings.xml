@@ -74,6 +74,8 @@
     <string name="help_q5_title">Shizuku or overlay permission is not ready</string>
     <string name="help_q5_body">Both dots on the status card must be green.\n· Shizuku requires version 11 or newer, and must be started again after a reboot.\n· Tap “Authorize Shizuku” when unauthorized, and “Grant overlay permission” when it is not granted.</string>
     <string name="help_q6_title">Change key position, size and key code</string>
+    <string name="mouse_relative_title">Relative mouse (emulators / streaming)</string>
+    <string name="mouse_relative_desc">On: the touchpad only produces movement deltas, and every injected mouse event carries a relative axis the way a real mouse does \u2014 that is what pointer-capturing targets read\nOff: nothing changes; \u201cCloud-gaming mouse (pass-through)\u201d keeps winning when it is on\nTurn this on for Winlator / GameHub / GameNative and streaming clients where the cursor would not follow</string>
     <string name="mouse_guide_entry">How to move the cursor? 60-second guide ›</string>
     <string name="help_q9_title">Moving the mouse: three ways</string>
     <string name="help_q9_body">There is one cursor. All three ways share its position and can be enabled together.\n\n1. Touchpad (toolbar ↖)\nA small pad appears on screen: drag on it and the cursor moves relatively, with the sensitivity slider applied. A tap without dragging is a left click; while the left button is held, a tap releases it. Best when you want fine aiming without covering the view.\n\n2. Full-screen tracking (toolbar ◈ Multi-touch)\nWith multi-touch on, the whole screen is the pad: the cursor follows your finger 1:1. It is driven by listening to the touch screen, so the game still receives native touches. Best for cloud gaming; your finger does cover the view.\n\n3. Mouse joystick (third joystick mode \"mouse\")\nThe stick surface itself is the pad: press to hold, slide to move. One finger does \"hold to fire + aim\". What the hold injects is configurable (left/right/middle button or a custom key code). Best for FPS.\n\nNote: positions are 1:1 only while \"Cloud-game mouse (direct coordinates)\" is on. With it off, both the touchpad and the full-screen path move relatively and the sensitivity slider applies.</string>
@@ -208,6 +210,8 @@
     <string name="toast_mouse_pad_hint">Drag the touchpad to move the mouse; tap the touchpad to click</string>
     <string name="touchpad_hint">Drag with one finger · tap for left click\nTwo-finger tap for right click · two-finger swipe to scroll\nLong press to toggle left-button hold</string>
     <string name="toast_left_held">Left button held; tap the touchpad or the button to release</string>
+    <string name="toast_mouse_relative_on">Relative mouse on: the pad now sends deltas, same as a real mouse</string>
+    <string name="toast_mouse_relative_off">Relative mouse off: back to the default (pass-through wins when enabled)</string>
     <string name="toast_cloud_mouse_on">Cloud-gaming mouse on: cursor follows your finger 1:1, long-press the left button to hold it</string>
     <string name="toast_cloud_mouse_off">Cloud-gaming mouse off: back to relative movement with sensitivity</string>
     <string name="toast_cloud_mouse_need_hot">Full-screen tracking needs the toolbar\u2019s “Multi-touch” mode: the whole screen is then driven by touch listening and touches still reach the game; otherwise only the pad works</string>

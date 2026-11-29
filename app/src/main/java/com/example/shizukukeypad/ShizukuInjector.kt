@@ -345,7 +345,9 @@ object ShizukuInjector {
         eventTime: Long,
         vScroll: Float = 0f,
         hover: Boolean = false,
-        actionButton: Int = 0
+        actionButton: Int = 0,
+        relX: Float = 0f,
+        relY: Float = 0f
     ): MotionEvent {
         val props = MotionEvent.PointerProperties().apply {
             id = 0
@@ -357,6 +359,12 @@ object ShizukuInjector {
             pressure = if (hover) 0f else 1f
             size = if (hover) 0f else 1f
             if (vScroll != 0f) setAxisValue(MotionEvent.AXIS_VSCROLL, vScroll)
+            // 真鼠标在系统里是「相对输入 + 系统自己维护绝对光标」：
+            // 只有带上 AXIS_RELATIVE，pointer capture 的应用（Winlator/盖世游戏这类
+            // Wine 模拟器、Moonlight 这类串流客户端）才认得出这是一次移动。
+            // 不带的话它们读到的 relX/relY 恒为 0 —— 表现就是「光标不跟 / 顿跳」。
+            if (relX != 0f) setAxisValue(MotionEvent.AXIS_RELATIVE_X, relX)
+            if (relY != 0f) setAxisValue(MotionEvent.AXIS_RELATIVE_Y, relY)
         }
         val ev = MotionEvent.obtain(
             if (hover) 0L else downTime, eventTime, action, 1,
@@ -375,6 +383,29 @@ object ShizukuInjector {
             }
         }
         return ev
+    }
+
+    /** 上一次「已发出」的指针绝对位置，用来算这一发要带的相对位移 */
+    private var relAnchorX = Float.NaN
+    private var relAnchorY = Float.NaN
+
+    /**
+     * 真鼠标语义：算出这一发要带的相对位移，同时把锚点推到新位置。
+     * 第一发没有参照（NaN）时给 0，避免把「光标刚出现」当成一次巨大位移发出去。
+     */
+    private fun relStep(x: Float, y: Float): Pair<Float, Float> {
+        val ax = relAnchorX
+        val ay = relAnchorY
+        relAnchorX = x
+        relAnchorY = y
+        if (ax.isNaN() || ay.isNaN()) return 0f to 0f
+        return (x - ax) to (y - ay)
+    }
+
+    /** 光标重新定位（开关鼠标、换模式、从编辑态回来）时清掉锚点，防止补发一段假位移 */
+    fun resetRelativeAnchor() {
+        relAnchorX = Float.NaN
+        relAnchorY = Float.NaN
     }
 
     /**
@@ -407,6 +438,9 @@ object ShizukuInjector {
             )
             SystemClock.sleep(3)
         }
+        // 对齐用的一发不算「移动」：把锚点就地推平，后面第一发真实移动才从 0 开始算
+        relAnchorX = x
+        relAnchorY = y
     }
 
     /** 悬停移动（异步）：拖动时由 MouseEngine 按固定节拍调用，不阻塞、不丢帧 */
@@ -414,8 +448,10 @@ object ShizukuInjector {
     fun mouseMove(x: Float, y: Float): Boolean {
         val now = SystemClock.uptimeMillis()
         hoverActive = true
+        val (rx, ry) = relStep(x, y)
         return injectAsync(
-            mouseEvent(MotionEvent.ACTION_HOVER_MOVE, x, y, 0, 0L, now, hover = true)
+            mouseEvent(MotionEvent.ACTION_HOVER_MOVE, x, y, 0, 0L, now, hover = true,
+                relX = rx, relY = ry)
         )
     }
 
@@ -425,8 +461,10 @@ object ShizukuInjector {
     fun mouseMoveSync(x: Float, y: Float): Boolean {
         val now = SystemClock.uptimeMillis()
         hoverActive = true
+        val (rx, ry) = relStep(x, y)
         return injectMode(
-            mouseEvent(MotionEvent.ACTION_HOVER_MOVE, x, y, 0, 0L, now, hover = true),
+            mouseEvent(MotionEvent.ACTION_HOVER_MOVE, x, y, 0, 0L, now, hover = true,
+                relX = rx, relY = ry),
             MODE_WAIT_FOR_RESULT
         )
     }
@@ -613,7 +651,9 @@ object ShizukuInjector {
     fun mouseDragSync(x: Float, y: Float, button: Int = MotionEvent.BUTTON_PRIMARY): Boolean {
         val now = SystemClock.uptimeMillis()
         val down = if (mouseDownTime == 0L) now else mouseDownTime
-        return injectResult(mouseEvent(MotionEvent.ACTION_MOVE, x, y, button, down, now))
+        val (rx, ry) = relStep(x, y)
+        return injectResult(mouseEvent(MotionEvent.ACTION_MOVE, x, y, button, down, now,
+            relX = rx, relY = ry))
     }
 
     /** 同上，不等待回执的版本（一次性同步位置时用） */
@@ -621,6 +661,8 @@ object ShizukuInjector {
     fun mouseDrag(x: Float, y: Float, button: Int = MotionEvent.BUTTON_PRIMARY): Boolean {
         val now = SystemClock.uptimeMillis()
         val down = if (mouseDownTime == 0L) now else mouseDownTime
-        return injectAsync(mouseEvent(MotionEvent.ACTION_MOVE, x, y, button, down, now))
+        val (rx, ry) = relStep(x, y)
+        return injectAsync(mouseEvent(MotionEvent.ACTION_MOVE, x, y, button, down, now,
+            relX = rx, relY = ry))
     }
 }
