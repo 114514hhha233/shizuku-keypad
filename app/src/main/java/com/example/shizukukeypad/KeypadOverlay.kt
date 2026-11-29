@@ -362,6 +362,8 @@ class KeypadOverlay(private val context: Context) {
                 if (b.width() > 0 && b.height() > 0) {
                     screenW = b.width()
                     screenH = b.height()
+                    // 触摸拖动那一档要在屏幕中心按下虚拟手指，得知道真实屏宽高
+                    ShizukuInjector.setScreenSize(screenW, screenH)
                     return
                 }
             }
@@ -379,6 +381,8 @@ class KeypadOverlay(private val context: Context) {
         } catch (t: Throwable) {
             t.printStackTrace()
         }
+        // 触摸拖动那一档要在屏幕中心按下虚拟手指，得知道真实屏宽高
+        ShizukuInjector.setScreenSize(screenW, screenH)
     }
 
     private fun windowParams(): WindowManager.LayoutParams =

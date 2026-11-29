@@ -1,7 +1,9 @@
 package com.example.shizukukeypad
 
 import android.content.Context
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.InputEvent
@@ -70,6 +72,8 @@ object ShizukuInjector {
         activePointers.clear()
         gestureDownTime = 0L
         nextPointerId = 0
+        fingerId = -1
+        fingerWatchdog.removeCallbacks(fingerIdleTick)
         hoverActive = false
         lastMouseDiag = ""
         ready = false
@@ -455,6 +459,10 @@ object ShizukuInjector {
     // 伪拖动：发「按住左键的 MOVE」但不先发 DOWN。有些目标只在「有按键按着」时才搬光标，
     // 纯悬停它当噪声丢掉；真有应用把光标只在按键态下更新的，这一档就是给它的。
     const val MOVE_DRAG_FAKE = 4
+    // 触摸拖动：把位移做成「一根手指在屏幕上滑」，冒充目标自带的触摸板。
+    // 盖世游戏这类 Wine 模拟器自己维护光标，鼠标事件它只收按键、不收位移，
+    // 但它的「屏幕触摸方式=触摸板」会把手指位移当鼠标位移（实测：手指直接滑，它的箭头会动）。
+    const val MOVE_TOUCH_DRAG = 5
 
     @Volatile
     var moveMode: Int = MOVE_HOVER_REL
@@ -479,12 +487,15 @@ object ShizukuInjector {
         MOVE_HOVER_ABS -> "HOVER"
         MOVE_MOVE_ABS -> "MOVE"
         MOVE_DRAG_FAKE -> "MOVE+btn"
+        MOVE_TOUCH_DRAG -> "TOUCH"
         else -> "HOVER+rel"
     }
 
-    /** HUD 点一下切一档，共 5 档 */
+    /** HUD 点一下切一档，共 6 档 */
     fun nextMoveMode(): Int {
-        moveMode = (moveMode + 1) % 5
+        moveMode = (moveMode + 1) % 6
+        // 离开触摸档时必须把虚拟手指抬起来，否则它会一直按在屏幕上
+        if (moveMode != MOVE_TOUCH_DRAG) endTouchDrag()
         return moveMode
     }
 
@@ -529,9 +540,103 @@ object ShizukuInjector {
         moveLastCostMs = costMs
     }
 
+    // ==================== 触摸拖动（冒充目标自带的触摸板） ====================
+    // 目标只把「手指在屏幕上滑」当鼠标位移，注入的鼠标事件它只认按键不认位移。
+    // 做法：按下一根虚拟手指 → 每来一次位移就把手指挪同样的量 → 停 130ms 用 CANCEL 收尾。
+    // 为什么用 CANCEL 而不是 UP：触摸板模式下抬手常被当成「点一下 = 左键」，
+    // 每次移动末尾会白多一个点击；CANCEL 表示手势被打断，一般不会合成为点击。
+    @Volatile
+    var screenW: Int = 1080
+        private set
+
+    @Volatile
+    var screenH: Int = 1920
+        private set
+
+    fun setScreenSize(w: Int, h: Int) {
+        if (w > 0 && h > 0) {
+            screenW = w
+            screenH = h
+        }
+    }
+
+    private var fingerId = -1
+    private var fingerX = 0f
+    private var fingerY = 0f
+
+    @Volatile
+    private var fingerLastAt = 0L
+
+    private val fingerWatchdog = Handler(Looper.getMainLooper())
+
+    private val fingerIdleTick = object : Runnable {
+        override fun run() {
+            if (fingerId < 0) return
+            if (SystemClock.uptimeMillis() - fingerLastAt >= 130L) {
+                endTouchDrag()
+            } else {
+                fingerWatchdog.postDelayed(this, 50L)
+            }
+        }
+    }
+
+    /** 抬起虚拟手指：移动停顿、切档、退出时都走这里，避免它一直按在屏幕上 */
+    @Synchronized
+    fun endTouchDrag() {
+        val id = fingerId
+        if (id < 0) return
+        fingerId = -1
+        fingerWatchdog.removeCallbacks(fingerIdleTick)
+        if (activePointers.size <= 1) {
+            // 只剩这一根手指：整条手势用 CANCEL 收尾，不会被合成成一次点击
+            releaseAllTouches()
+        } else {
+            touchUp(id)
+        }
+    }
+
+    @Synchronized
+    private fun touchDragMove(x: Float, y: Float): Boolean {
+        val d = relStep(x, y)
+        val now = SystemClock.uptimeMillis()
+        val sw = screenW.toFloat()
+        val sh = screenH.toFloat()
+        if (fingerId < 0) {
+            // 新手势：在屏幕中心按下（中心不会落在我们自己的触控板/按键上）
+            fingerX = sw * 0.5f
+            fingerY = sh * 0.5f
+            fingerId = touchDown(fingerX, fingerY)
+            fingerLastAt = now
+            moveSends++
+            fingerWatchdog.removeCallbacks(fingerIdleTick)
+            fingerWatchdog.postDelayed(fingerIdleTick, 60L)
+            return true
+        }
+        val nx = fingerX + d.first
+        val ny = fingerY + d.second
+        val loX = sw * 0.12f
+        val hiX = sw * 0.88f
+        val loY = sh * 0.12f
+        val hiY = sh * 0.88f
+        if (nx < loX || nx > hiX || ny < loY || ny > hiY) {
+            // 顶到边界就抬手，下一拍在中心重新按下：手指不能黏在屏幕边上出不来
+            endTouchDrag()
+            fingerLastAt = now
+            return true
+        }
+        fingerX = nx
+        fingerY = ny
+        fingerLastAt = now
+        val t0 = SystemClock.uptimeMillis()
+        val ok = touchMove(fingerId, fingerX, fingerY)
+        countMove(ok, SystemClock.uptimeMillis() - t0)
+        return ok
+    }
+
     /** 位移（异步）：拖动时由 MouseEngine 按固定节拍调用，不阻塞、不丢帧 */
     @Synchronized
     fun mouseMove(x: Float, y: Float): Boolean {
+        if (moveMode == MOVE_TOUCH_DRAG) return touchDragMove(x, y)
         hoverActive = true
         val t0 = SystemClock.uptimeMillis()
         val ok = injectAsync(buildMove(x, y, 0, 0L))
@@ -543,6 +648,11 @@ object ShizukuInjector {
     /** 同步位移：松手定格用，等系统分发完再返回，保证最终位置一定落地 */
     @Synchronized
     fun mouseMoveSync(x: Float, y: Float): Boolean {
+        if (moveMode == MOVE_TOUCH_DRAG) {
+            val ok = touchDragMove(x, y)
+            endTouchDrag()   // 松手定格：虚拟手指跟着抬起来
+            return ok
+        }
         hoverActive = true
         val t0 = SystemClock.uptimeMillis()
         val ok = injectMode(buildMove(x, y, 0, 0L), MODE_WAIT_FOR_RESULT)
