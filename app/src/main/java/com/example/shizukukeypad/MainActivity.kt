@@ -122,6 +122,7 @@ class MainActivity : Activity() {
             ?.let { findViewById<TextView>(R.id.aboutLink).text = getString(R.string.about_link_with_version, "v$it") }
         setupAlphaSlider()
         setupMouseGainSlider()
+        setupTouchGainSlider()
         setupCloudMouseSwitch()
         setupMouseRelativeSwitch()
         setupBlockImeSwitch()
@@ -287,6 +288,22 @@ class MainActivity : Activity() {
             label.text = getString(R.string.mouse_gain_label, v)
             KeyStore.saveMouseGain(this@MainActivity, v)
             OverlayService.current?.setMouseGain(v)
+        }
+    }
+
+    /** 触摸档（模拟器）自己的灵敏度：跟鼠标灵敏度分开，互不牵连 */
+    private fun setupTouchGainSlider() {
+        val slider = findViewById<Slider>(R.id.seekTouchGain)
+        val label = findViewById<TextView>(R.id.tvTouchGain)
+        val saved = KeyStore.loadTouchGain(this).coerceIn(25, 250)
+        slider.value = saved.toFloat()
+        label.text = getString(R.string.touch_gain_label, saved)
+        slider.addOnChangeListener { _, value, fromUser ->
+            if (!fromUser) return@addOnChangeListener
+            val v = value.roundToInt()
+            label.text = getString(R.string.touch_gain_label, v)
+            KeyStore.saveTouchGain(this@MainActivity, v)
+            OverlayService.current?.setTouchGain(v)
         }
     }
 

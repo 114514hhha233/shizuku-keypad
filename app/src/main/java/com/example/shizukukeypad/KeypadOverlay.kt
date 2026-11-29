@@ -469,6 +469,7 @@ class KeypadOverlay(private val context: Context) {
         mouseY = (saved.y * screenH).coerceIn(0f, (screenH - 1).toFloat())
         keyAlpha = KeyStore.loadAlpha(context) / 100f
         mouseGain = KeyStore.loadMouseGain(context) / 100f
+        ShizukuInjector.setTouchScalePercent(KeyStore.loadTouchGain(context))
         cloudMouse = KeyStore.loadCloudMouse(context)
         mouseRelative = KeyStore.loadMouseRelative(context)
         oneKeyOn = KeyStore.loadOneKeyOn(context)
@@ -495,6 +496,11 @@ class KeypadOverlay(private val context: Context) {
     /** 鼠标灵敏度，50..250（百分比） */
     fun setMouseGain(percent: Int) {
         mouseGain = percent.coerceIn(50, 250) / 100f
+    }
+
+    /** 触摸档（模拟器）自己的灵敏度，25..250（百分比，100 = 基准手感） */
+    fun setTouchGain(percent: Int) {
+        ShizukuInjector.setTouchScalePercent(percent)
     }
 
     /** 云游戏鼠标：直通坐标 + 全屏跟手 + 左键长按按住 */

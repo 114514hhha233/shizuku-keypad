@@ -298,6 +298,7 @@ object KeyStore {
     private const val K_ONE_KEY = "one_key_on"
     private const val K_HOT_MODE = "hot_mode"
     private const val K_MOUSE_GAIN = "mouse_gain"
+    private const val K_MOUSE_TOUCH_GAIN = "mouse_touch_gain"
     private const val K_CLOUD_MOUSE = "cloud_mouse"
     private const val K_MOUSE_RELATIVE = "mouse_relative"
     private const val K_GAME_KEYBOARD = "game_keyboard"
@@ -456,6 +457,7 @@ object KeyStore {
         root.put("keys", keysToJson(loadKeys(ctx)))
         root.put("alpha", loadAlpha(ctx))
         root.put("mouseGain", loadMouseGain(ctx))
+        root.put("touchGain", loadTouchGain(ctx))
         root.put("cloudMouse", loadCloudMouse(ctx))
         root.put("mouseRelative", loadMouseRelative(ctx))
         root.put("hotMode", loadHotMode(ctx))
@@ -514,6 +516,7 @@ object KeyStore {
             // 外观与鼠标参数一起带过来，换机/分享时才是一份「完整布局」
             if (o.has("alpha")) e.putInt(K_ALPHA, o.optInt("alpha", 100).coerceIn(30, 100))
             if (o.has("mouseGain")) e.putInt(K_MOUSE_GAIN, o.optInt("mouseGain", 150).coerceIn(50, 250))
+            if (o.has("touchGain")) e.putInt(K_MOUSE_TOUCH_GAIN, o.optInt("touchGain", 100).coerceIn(25, 250))
             if (o.has("cloudMouse")) e.putBoolean(K_CLOUD_MOUSE, o.optBoolean("cloudMouse", false))
             if (o.has("mouseRelative")) e.putBoolean(K_MOUSE_RELATIVE, o.optBoolean("mouseRelative", false))
             if (o.has("hotMode")) e.putBoolean(K_HOT_MODE, o.optBoolean("hotMode", true))
@@ -616,6 +619,17 @@ object KeyStore {
 
     fun saveMouseGain(ctx: Context, value: Int) {
         sp(ctx).edit().putInt(K_MOUSE_GAIN, value.coerceIn(50, 250)).apply()
+    }
+
+    /**
+     * 触摸档（模拟器）的位移灵敏度，25..250，100 = 默认手感。
+     * 单独一个值，不跟 mouseGain 混：调鼠标不会顺带改触摸，反之亦然。
+     */
+    fun loadTouchGain(ctx: Context): Int =
+        sp(ctx).getInt(K_MOUSE_TOUCH_GAIN, 100).coerceIn(25, 250)
+
+    fun saveTouchGain(ctx: Context, value: Int) {
+        sp(ctx).edit().putInt(K_MOUSE_TOUCH_GAIN, value.coerceIn(25, 250)).apply()
     }
 
     /**

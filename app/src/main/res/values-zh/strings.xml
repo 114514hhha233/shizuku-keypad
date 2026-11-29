@@ -38,6 +38,8 @@
     <string name="cloud_mouse_title">云游戏鼠标（坐标直通）</string>
     <string name="cloud_mouse_desc">开：光标 1:1 跟手（手指在哪，光标就在哪），不做相对累积、不做灵敏度放大；左键长按即按住，再轻点一下松开\n打开工具栏「◈ 多点触控」后整屏都算触控板：由旁听驱动光标，一个像素都不抢游戏触摸；不开只能用那块小触控板拖\n云游戏里「按住开火 + 滑动瞄准」就靠它</string>
     <string name="mouse_gain_label_default">鼠标灵敏度：150%</string>
+    <string name="touch_gain_label">触摸档灵敏度（模拟器）：%1$d%%</string>
+    <string name="touch_gain_label_default">触摸档灵敏度（模拟器）：100%</string>
     <string name="block_ime">拦截系统输入法</string>
     <string name="block_ime_desc">开：显示虚拟按键期间用内置空输入法顶替，避免系统键盘弹出遮挡、字母被转成中文\n隐藏按键或退出应用时自动恢复原输入法\n需要 Shizuku 授权</string>
     <string name="section_help">使用说明</string>

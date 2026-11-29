@@ -567,6 +567,14 @@ object ShizukuInjector {
     /** 触摸位移的倍率：目标自己还会乘一道灵敏度（盖世游戏默认 65%），这里再压一道找回 1:1 */
     private var touchGain = 0.4f
 
+    /** 触摸档自己的灵敏度倍率（100% = 基准手感），跟鼠标灵敏度分开，单独调 */
+    @Volatile
+    private var touchScale = 1f
+
+    fun setTouchScalePercent(percent: Int) {
+        touchScale = percent.coerceIn(25, 250) / 100f
+    }
+
     // 我们自己的浮层（触控板/工具条）在屏幕上的范围：注入的落点进到里面就打到自己人，
     // 表现就是「光标压在触控板上 → 无限点击、卡死」。命中就跳过/绕开。
     @Volatile
@@ -672,8 +680,8 @@ object ShizukuInjector {
             fingerWatchdog.removeCallbacks(fingerIdleTick)
             fingerWatchdog.postDelayed(fingerIdleTick, 60L)
         }
-        val nx = fingerX + dx * touchGain
-        val ny = fingerY + dy * touchGain
+        val nx = fingerX + dx * touchGain * touchScale
+        val ny = fingerY + dy * touchGain * touchScale
         val loX = sw * 0.12f
         val hiX = sw * 0.88f
         val loY = sh * 0.12f

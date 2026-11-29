@@ -375,6 +375,25 @@
                         android:valueTo="250"
                         app:labelBehavior="gone" />
 
+                    <TextView
+                        android:id="@+id/tvTouchGain"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:text="@string/touch_gain_label_default"
+                        android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
+                        android:textColor="?attr/colorOnSurfaceVariant" />
+
+                    <com.google.android.material.slider.Slider
+                        android:id="@+id/seekTouchGain"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:stepSize="1"
+                        android:valueFrom="25"
+                        android:valueTo="250"
+                        app:labelBehavior="gone" />
+
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
