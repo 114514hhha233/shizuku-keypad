@@ -564,8 +564,8 @@ object ShizukuInjector {
     private var fingerX = 0f
     private var fingerY = 0f
 
-    /** 触摸位移的倍率：目标自己还会乘一道灵敏度（盖世游戏默认 65%），这里先压一半找回 1:1 */
-    private var touchGain = 0.5f
+    /** 触摸位移的倍率：目标自己还会乘一道灵敏度（盖世游戏默认 65%），这里再压一道找回 1:1 */
+    private var touchGain = 0.4f
 
     // 我们自己的浮层（触控板/工具条）在屏幕上的范围：注入的落点进到里面就打到自己人，
     // 表现就是「光标压在触控板上 → 无限点击、卡死」。命中就跳过/绕开。
@@ -722,9 +722,22 @@ object ShizukuInjector {
         return ok
     }
 
+    /**
+     * 触摸档下我们自己的光标坐标没有意义 —— 目标用的是它自己的光标。
+     * 所以点击一律打「屏幕正中（避开自家浮层后的落点）」，保证一定落在目标窗口里，
+     * 也不会跑到我们自己的触控板上。
+     */
+    private fun clickPoint(x: Float, y: Float): Pair<Float, Float> {
+        if (moveMode != MOVE_TOUCH_DRAG) return x to y
+        return pickFingerStart(screenW.toFloat(), screenH.toFloat())
+    }
+
     /** 一次完整点击：悬停对齐 → 按下 → 90ms → 抬起（再补一发抬起兜底） */
     @Synchronized
-    fun mouseClick(button: Int, x: Float, y: Float, touchFallback: Boolean = true): Boolean {
+    fun mouseClick(button: Int, x0: Float, y0: Float, touchFallback: Boolean = true): Boolean {
+        val cp = clickPoint(x0, y0)
+        val x = cp.first
+        val y = cp.second
         val name = when (button) {
             MotionEvent.BUTTON_PRIMARY -> "左键"
             MotionEvent.BUTTON_SECONDARY -> "右键"
@@ -849,7 +862,10 @@ object ShizukuInjector {
     private var heldButton = 0
 
     @Synchronized
-    fun mouseButtonDown(button: Int, x: Float, y: Float): Boolean {
+    fun mouseButtonDown(button: Int, x0: Float, y0: Float): Boolean {
+        val cp = clickPoint(x0, y0)
+        val x = cp.first
+        val y = cp.second
         // 同 mouseClick：落点在自己的浮层上就不发，否则会自己按自己、无限循环
         if (inOwnOverlay(x, y)) {
             diag("左键按住 落点在自己的浮层上,已丢弃")
@@ -875,7 +891,11 @@ object ShizukuInjector {
     }
 
     @Synchronized
-    fun mouseButtonUp(x: Float, y: Float): Boolean {
+    fun mouseButtonUp(x0: Float, y0: Float): Boolean {
+        // 抬起必须和按下同一个落点，否则目标那边配不上对
+        val cp = clickPoint(x0, y0)
+        val x = cp.first
+        val y = cp.second
         var ok = false
         var tries = 0
         while (tries < 2 && !ok) {
@@ -894,7 +914,10 @@ object ShizukuInjector {
 
     /** 真实鼠标滚轮：vertical > 0 向上，< 0 向下 */
     @Synchronized
-    fun mouseWheel(x: Float, y: Float, vertical: Float): Boolean {
+    fun mouseWheel(x0: Float, y0: Float, vertical: Float): Boolean {
+        val cp = clickPoint(x0, y0)
+        val x = cp.first
+        val y = cp.second
         hoverFirst(x, y)
         var ok = false
         var tries = 0

@@ -535,6 +535,7 @@ class KeypadOverlay(private val context: Context) {
                 ShizukuInjector.resetMoveStats()
                 MouseEngine.invalidatePosition()
                 ShizukuInjector.resetRelativeAnchor()
+                applyCursorVisibility()
                 refreshDiagHud()
                 toast(getString(R.string.toast_move_mode, ShizukuInjector.moveModeName()))
             }
@@ -4310,6 +4311,18 @@ class KeypadOverlay(private val context: Context) {
      */
     private fun updateCursorView() {
         cursorArrow?.moveTo(mouseX - cursorOffX, mouseY - cursorOffY)
+        applyCursorVisibility()
+    }
+
+    /**
+     * 触摸档下目标自己会画一个光标，我们这层箭头就是多余的第二个箭头 —— 收起来。
+     * 用户看到的、点的，都是对面那个；我们只负责把「位移」和「按键」送进去。
+     */
+    private fun applyCursorVisibility() {
+        val v = cursorView ?: return
+        val hide = mouseOn && ShizukuInjector.moveMode == ShizukuInjector.MOVE_TOUCH_DRAG
+        val want = if (hide) View.GONE else View.VISIBLE
+        if (v.visibility != want) v.visibility = want
     }
 
     /** 鼠标位置变了之后统一走这里：箭头立刻跟手，注入交给节拍线程 */
