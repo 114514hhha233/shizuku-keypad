@@ -472,8 +472,15 @@ class KeypadOverlay(private val context: Context) {
         keyAlpha = KeyStore.loadAlpha(context) / 100f
         mouseGain = KeyStore.loadMouseGain(context) / 100f
         ShizukuInjector.setTouchScalePercent(KeyStore.loadTouchGain(context))
-        cloudMouse = KeyStore.loadCloudMouse(context)
-        mouseRelative = KeyStore.loadMouseRelative(context)
+        // 输出方式是一个总开关：坐标怎么算、位移怎么发，都由它决定，不再让用户组合两个布尔
+        val outMode = KeyStore.loadMouseOutput(context)
+        cloudMouse = outMode == 0
+        mouseRelative = outMode == 1
+        ShizukuInjector.moveMode = when (outMode) {
+            0 -> ShizukuInjector.MOVE_HOVER_ABS
+            2 -> ShizukuInjector.MOVE_TOUCH_DRAG
+            else -> ShizukuInjector.MOVE_HOVER_REL
+        }
         oneKeyOn = KeyStore.loadOneKeyOn(context)
         gameKeyboardOn = KeyStore.loadGameKeyboard(context)
         hotMode = KeyStore.loadHotMode(context)
@@ -498,6 +505,48 @@ class KeypadOverlay(private val context: Context) {
     /** 鼠标灵敏度，50..250（百分比） */
     fun setMouseGain(percent: Int) {
         mouseGain = percent.coerceIn(50, 250) / 100f
+    }
+
+    /**
+     * 鼠标输出方式（主页三选一）：0 直通 / 1 相对 / 2 触摸板（模拟器）。
+     * 一个选项同时决定「光标坐标怎么算」和「位移事件怎么发」，不用再组合两个开关。
+     */
+    fun setMouseOutput(mode: Int) {
+        val m = mode.coerceIn(0, 2)
+        KeyStore.saveMouseOutput(context, m)
+        when (m) {
+            0 -> {
+                ShizukuInjector.moveMode = ShizukuInjector.MOVE_HOVER_ABS
+                applyOutputFlags(cloud = true, relative = false)
+            }
+            1 -> {
+                ShizukuInjector.moveMode = ShizukuInjector.MOVE_HOVER_REL
+                applyOutputFlags(cloud = false, relative = true)
+            }
+            else -> {
+                ShizukuInjector.moveMode = ShizukuInjector.MOVE_TOUCH_DRAG
+                applyOutputFlags(cloud = false, relative = false)
+            }
+        }
+        ShizukuInjector.resetRelativeAnchor()
+        MouseEngine.invalidatePosition()
+        MouseEngine.setTarget(mouseX, mouseY)
+        applyCursorVisibility()
+        toast(getString(R.string.toast_move_mode, ShizukuInjector.moveModeName()))
+    }
+
+    private fun applyOutputFlags(cloud: Boolean, relative: Boolean) {
+        if (cloudMouse != cloud) {
+            cloudMouse = cloud
+            cloudHoldToken++
+            cloudHoldKeyId = -1L
+            cloudReleaseTapId = -1L
+            if (!cloud) releaseMouseLeft()
+        }
+        mouseRelative = relative
+        KeyStore.saveCloudMouse(context, cloudMouse)
+        KeyStore.saveMouseRelative(context, mouseRelative)
+        applyPadTouchability()
     }
 
     /** 触摸档（模拟器）自己的灵敏度，25..250（百分比，100 = 基准手感） */
@@ -2189,6 +2238,15 @@ class KeypadOverlay(private val context: Context) {
         EvdevTouch.status = null
         EvdevTouch.listener = EvdevTouch.Listener { action, id, x, y -> onEvdev(action, id, x, y) }
         EvdevTouch.start()
+        // 版本适配自检：用户按安卓版本测的时候，这一行就能看出跑在哪、走了哪条通道
+        Log.i(
+            "KeypadCompat",
+            "sdk=${Build.VERSION.SDK_INT} rel=${Build.VERSION.RELEASE} " +
+                "brand=${Build.BRAND} model=${Build.MODEL} " +
+                "mode=${ShizukuInjector.moveModeName()} " +
+                "relAxis=${Build.VERSION.SDK_INT >= 28} " +
+                "screen=${screenW}x${screenH}"
+        )
     }
 
     private fun onEvdev(action: Int, id: Int, x: Float, y: Float) {
@@ -2207,6 +2265,11 @@ class KeypadOverlay(private val context: Context) {
         // 触控板的位移已经在 onEvdev 里按旁听线程处理完了，这里只管热区按键
         if (!hotMode) return
         if (action == EvdevTouch.UP) {
+            cancelHoldLongPress()
+            if (mouseLeftHeld && !padTwoActive && hotCursorLast.containsKey(id)) {
+                if (hotCursorMoved.contains(id)) flushHover()
+                setMouseLeftHeld(false)
+            }
             // 摇杆：抬手就松开方向和触点，摇杆头弹回中心
             hotJoys.remove(id)?.let { kid ->
                 keys.firstOrNull { it.id == kid }?.let { k -> releaseKey(k) }
@@ -2300,6 +2363,10 @@ class KeypadOverlay(private val context: Context) {
         if (padAbsolute && mouseOn && !hitKey) {
             hotCursorLast[id] = PointF(x, y)
             hotCursorTravel[id] = 0f
+            // 全屏跟手也一样：停住 450ms 就把左键按下去，之后滑动就是拖动
+            padEvdevTravel = 0f
+            padTravel = 0f
+            armHoldLongPress()
         }
     }
 
@@ -3796,6 +3863,10 @@ class KeypadOverlay(private val context: Context) {
             padFingerX = x
             padFingerY = y
             padFingerAt = SystemClock.uptimeMillis()
+            // 新的一段手指：行程清零，重新起长按判定
+            padEvdevTravel = 0f
+            padTravel = 0f
+            armHoldLongPress()
             val now = padFingerAt
             if (padDragActive && padEvdevId == -1) {
                 // 拖动中途重新绑定：手指短暂的 tracking 抖动会让旁听多发一次 UP，
@@ -3856,7 +3927,17 @@ class KeypadOverlay(private val context: Context) {
             // 不立刻松绑：先给 200ms 宽限，手指要是又回来（见 DOWN 分支）就接着用旁听
             padEvdevLostAt = SystemClock.uptimeMillis()
             padEvdevLastAt = 0L
+            cancelHoldLongPress()
+            // 按住态下抬手 = 放下（自然拖拽）：不松开的话目标那边会一直以为按着
+            if (mouseLeftHeld && !padTwoActive) {
+                if (padDragMoved) flushHover()
+                setMouseLeftHeld(false)
+            }
             return true
+        }
+        if (action == EvdevTouch.UP) {
+            if (id == padFingerId) cancelHoldLongPress()
+            return false
         }
         return false
     }
@@ -3937,8 +4018,14 @@ class KeypadOverlay(private val context: Context) {
         ShizukuInjector.setHoldLocked(held)
         val tx = mouseX
         val ty = mouseY
+        // 触摸档的按住不说话去按鼠标键：那边位移是靠手指冒充触摸板，
+        // 任何一次新的手指按下都会让目标把「已按下」这件事丢掉。所以按住 = 手指按着不动。
+        val touchMode = ShizukuInjector.moveMode == ShizukuInjector.MOVE_TOUCH_DRAG
         withOverlayUntouchable {
-            if (held) {
+            if (touchMode) {
+                if (held) ShizukuInjector.touchHoldStart() else ShizukuInjector.touchHoldEnd()
+                true
+            } else if (held) {
                 ShizukuInjector.mouseButtonDown(MotionEvent.BUTTON_PRIMARY, tx, ty)
             } else {
                 ShizukuInjector.mouseButtonUp(tx, ty)
@@ -3954,11 +4041,39 @@ class KeypadOverlay(private val context: Context) {
         ShizukuInjector.setHoldLocked(false)
         val tx = mouseX
         val ty = mouseY
-        withOverlayUntouchable { ShizukuInjector.mouseButtonUp(tx, ty) }
+        withOverlayUntouchable {
+            if (ShizukuInjector.moveMode == ShizukuInjector.MOVE_TOUCH_DRAG) {
+                ShizukuInjector.touchHoldEnd()
+                true
+            } else {
+                ShizukuInjector.mouseButtonUp(tx, ty)
+            }
+        }
     }
 
     private fun cancelPadDrag() {
         padDragActive = false
+    }
+
+    // ==================== 长按 = 按住左键（旁听触发） ====================
+    // 为什么不用窗口那套 450ms 定时器：注入鼠标按键会让这块窗口收到 CANCEL，
+    // 定时器会跟着手势一起消失，表现就是「长按没反应」。旁听看的是原始触摸流，
+    // 不受窗口 CANCEL 影响，所以长按判定放这里最稳。
+    private var holdSeq = 0
+
+    private fun armHoldLongPress() {
+        val seq = ++holdSeq
+        ui.postDelayed({
+            if (seq != holdSeq) return@postDelayed
+            if (!mouseOn || mouseLeftHeld || editMode || allKeysOff) return@postDelayed
+            if (padTwoActive) return@postDelayed
+            if (padTravel > dp(8).toFloat() || padEvdevTravel > dp(8).toFloat()) return@postDelayed
+            setMouseLeftHeld(true)
+        }, 450L)
+    }
+
+    private fun cancelHoldLongPress() {
+        holdSeq++
     }
 
     private fun padContains(x: Float, y: Float): Boolean {

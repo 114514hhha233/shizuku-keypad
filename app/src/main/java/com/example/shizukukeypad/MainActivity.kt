@@ -20,6 +20,7 @@ import android.view.View
 import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.RadioGroup
 import android.widget.TextView
 import android.widget.Toast
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -103,10 +104,6 @@ class MainActivity : Activity() {
                 }
                 .show()
         }
-        // 实验模块入口（整块可摘除）
-        findViewById<View>(R.id.btnMouseProbe).setOnClickListener {
-            startActivity(Intent(this, MouseProbeActivity::class.java))
-        }
         findViewById<TextView>(R.id.aboutLink).setOnClickListener {
             startActivity(Intent(this, AboutActivity::class.java))
         }
@@ -123,8 +120,7 @@ class MainActivity : Activity() {
         setupAlphaSlider()
         setupMouseGainSlider()
         setupTouchGainSlider()
-        setupCloudMouseSwitch()
-        setupMouseRelativeSwitch()
+        setupMouseOutput()
         setupBlockImeSwitch()
         setupPresetButtons()
 
@@ -307,9 +303,37 @@ class MainActivity : Activity() {
         }
     }
 
+    /**
+     * 鼠标输出方式：一个选项决定坐标怎么算、注入怎么发，不再让用户去组合两个开关。
+     * 0 = 直通   1 = 相对(默认)   2 = 触摸板(模拟器)
+     */
+    private fun setupMouseOutput() {
+        val group = findViewById<RadioGroup>(R.id.radioMouseOutput) ?: return
+        val saved = KeyStore.loadMouseOutput(this).coerceIn(0, 2)
+        group.check(
+            when (saved) {
+                0 -> R.id.rbOutDirect
+                2 -> R.id.rbOutTouch
+                else -> R.id.rbOutRelative
+            }
+        )
+        group.setOnCheckedChangeListener { _, checkedId ->
+            val mode = when (checkedId) {
+                R.id.rbOutDirect -> 0
+                R.id.rbOutTouch -> 2
+                else -> 1
+            }
+            KeyStore.saveMouseOutput(this@MainActivity, mode)
+            // 直通不做放大，滑条跟着置灰
+            findViewById<Slider>(R.id.seekMouseGain).isEnabled = mode != 0
+            OverlayService.current?.setMouseOutput(mode)
+        }
+        findViewById<Slider>(R.id.seekMouseGain).isEnabled = saved != 0
+    }
+
     /** 云游戏鼠标：坐标直通 + 左键长按按住。开着时灵敏度滑条不再起作用 */
     private fun setupCloudMouseSwitch() {
-        val sw = findViewById<MaterialSwitch>(R.id.swCloudMouse)
+        val sw = findViewById<MaterialSwitch?>(0) ?: return
         val saved = KeyStore.loadCloudMouse(this)
         sw.isChecked = saved
         syncGainEnabled()
@@ -332,7 +356,7 @@ class MainActivity : Activity() {
      * 绝对直通不做放大 —— 但只要相对位移开着，就还是增量，滑条继续有效。
      */
     private fun syncGainEnabled() {
-        val passThrough = KeyStore.loadCloudMouse(this) && !KeyStore.loadMouseRelative(this)
+        val passThrough = KeyStore.loadMouseOutput(this) == 0
         findViewById<Slider>(R.id.seekMouseGain).isEnabled = !passThrough
     }
 
@@ -341,7 +365,7 @@ class MainActivity : Activity() {
      * 给独占指针的模拟器 / 串流客户端用 —— 那些目标读的是相对轴，不是绝对坐标。
      */
     private fun setupMouseRelativeSwitch() {
-        val sw = findViewById<MaterialSwitch>(R.id.swMouseRelative)
+        val sw = findViewById<MaterialSwitch>(0) ?: return
         sw.isChecked = KeyStore.loadMouseRelative(this)
         sw.setOnCheckedChangeListener { _, checked ->
             KeyStore.saveMouseRelative(this, checked)

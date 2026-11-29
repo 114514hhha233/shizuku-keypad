@@ -299,6 +299,7 @@ object KeyStore {
     private const val K_HOT_MODE = "hot_mode"
     private const val K_MOUSE_GAIN = "mouse_gain"
     private const val K_MOUSE_TOUCH_GAIN = "mouse_touch_gain"
+    private const val K_MOUSE_OUTPUT = "mouse_output"
     private const val K_CLOUD_MOUSE = "cloud_mouse"
     private const val K_MOUSE_RELATIVE = "mouse_relative"
     private const val K_GAME_KEYBOARD = "game_keyboard"
@@ -627,6 +628,20 @@ object KeyStore {
      */
     fun loadTouchGain(ctx: Context): Int =
         sp(ctx).getInt(K_MOUSE_TOUCH_GAIN, 100).coerceIn(25, 250)
+
+    /**
+     * 鼠标输出方式：0 = 直通（坐标 1:1），1 = 相对（触控板累计），2 = 触摸板（模拟器）。
+     * 老版本没有这个键，按原来的两个开关回推：开过云游戏的算直通，其余算相对。
+     */
+    fun loadMouseOutput(ctx: Context): Int {
+        val sp = sp(ctx)
+        if (sp.contains(K_MOUSE_OUTPUT)) return sp.getInt(K_MOUSE_OUTPUT, 1).coerceIn(0, 2)
+        return if (sp.getBoolean(K_CLOUD_MOUSE, false)) 0 else 1
+    }
+
+    fun saveMouseOutput(ctx: Context, value: Int) {
+        sp(ctx).edit().putInt(K_MOUSE_OUTPUT, value.coerceIn(0, 2)).apply()
+    }
 
     fun saveTouchGain(ctx: Context, value: Int) {
         sp(ctx).edit().putInt(K_MOUSE_TOUCH_GAIN, value.coerceIn(25, 250)).apply()

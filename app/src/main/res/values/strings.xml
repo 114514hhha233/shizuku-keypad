@@ -39,6 +39,11 @@
     <string name="cloud_mouse_desc">On: the cursor follows your finger 1:1 (no accumulation, no sensitivity boost); the left button can be held by long-pressing it \u2014 long-press to hold, tap again to release\nWith the toolbar\u2019s \u201cMulti-touch\u201d mode on, the whole screen becomes the pad, driven by touch listening and never stealing a single touch from the game; without it only the small pad works\nMakes \"hold fire + slide to aim\" work in cloud games</string>
     <string name="mouse_gain_label_default">Mouse sensitivity: 150%</string>
     <string name="touch_gain_label">Touch-mode sensitivity (emulator): %1$d%%</string>
+    <string name="mouse_output_title">Mouse output</string>
+    <string name="mouse_output_desc">Pick the wrong one and the cursor will not follow or clicks do nothing. Switching takes effect immediately.</string>
+    <string name="mouse_output_relative">Relative (default) - normal apps, desktop</string>
+    <string name="mouse_output_direct">Direct - cursor follows your finger, drag anywhere</string>
+    <string name="mouse_output_touch">Touchpad - Android PC emulators with their own cursor</string>
     <string name="touch_gain_label_default">Touch-mode sensitivity (emulator): 100%</string>
     <string name="block_ime">Block system IME</string>
     <string name="block_ime_desc">On: while virtual keys are shown, a built-in blank IME takes over so the system keyboard cannot cover the screen or turn letters into Chinese\nRestores the previous IME when keys are hidden or the app exits\nRequires Shizuku authorization</string>

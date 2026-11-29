@@ -1,6 +1,7 @@
 package com.example.shizukukeypad
 
 import android.content.Context
+import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
@@ -367,8 +368,12 @@ object ShizukuInjector {
             // 只有带上 AXIS_RELATIVE，pointer capture 的应用（Winlator/盖世游戏这类
             // Wine 模拟器、Moonlight 这类串流客户端）才认得出这是一次移动。
             // 不带的话它们读到的 relX/relY 恒为 0 —— 表现就是「光标不跟 / 顿跳」。
-            if (relX != 0f) setAxisValue(MotionEvent.AXIS_RELATIVE_X, relX)
-            if (relY != 0f) setAxisValue(MotionEvent.AXIS_RELATIVE_Y, relY)
+            // 相对轴是 API 28 才有的；26/27 上这两个 axis 不存在，写了也只是被忽略，
+            // 但为了不留隐患，老系统直接跳过（那时靠绝对坐标就够）。
+            if (Build.VERSION.SDK_INT >= 28) {
+                if (relX != 0f) setAxisValue(MotionEvent.AXIS_RELATIVE_X, relX)
+                if (relY != 0f) setAxisValue(MotionEvent.AXIS_RELATIVE_Y, relY)
+            }
         }
         val ev = MotionEvent.obtain(
             if (hover) 0L else downTime, eventTime, action, 1,
@@ -516,6 +521,16 @@ object ShizukuInjector {
             ry = 0f
         }
         val down = if (downTime == 0L) now else downTime
+        // 按住左键期间的位移必须长得像一次真拖拽：ACTION_MOVE + 按钮状态 + 同一个 downTime。
+        // 以前这里固定发 hover 事件、按钮状态恒为 0，目标收到第一帧位移就认为左键已经松了 ——
+        // 表现就是「长按锁上了，一动就松开」。真鼠标拖着东西走发的也是 ACTION_MOVE。
+        val dragBtn = if (buttonState != 0) buttonState else heldButton
+        if (dragBtn != 0) {
+            val dragDown = if (mouseDownTime != 0L) mouseDownTime else down
+            return mouseEvent(
+                MotionEvent.ACTION_MOVE, x, y, dragBtn, dragDown, now, relX = rx, relY = ry
+            )
+        }
         return when (moveMode) {
             MOVE_HOVER_REL -> mouseEvent(
                 MotionEvent.ACTION_HOVER_MOVE, x, y, 0, 0L, now, hover = true, relX = rx, relY = ry
@@ -636,6 +651,38 @@ object ShizukuInjector {
         }
     }
 
+    /**
+     * 触摸档的左键按住：在触控板上按下一根不动的手指并保持。
+     *
+     * 为什么不在这里发鼠标 ACTION_DOWN：触摸档的位移是靠「手指在屏幕上滑」冒充目标自带的
+     * 触摸板，目标会把任何一次新的手指按下当成「新手势开始」，顺手把之前收到的鼠标按下状态
+     * 一起丢掉 —— 表现就是「按住成功，一动就松开」。触摸板上的按住本来就该是「手指按着不动」，
+     * 所以这里只按手指，不再另发鼠标键。
+     */
+    @Synchronized
+    fun touchHoldStart(): Boolean {
+        if (moveMode != MOVE_TOUCH_DRAG) return false
+        if (fingerId < 0) {
+            val start = pickFingerStart(screenW.toFloat(), screenH.toFloat())
+            fingerX = start.first
+            fingerY = start.second
+            fingerId = touchDown(fingerX, fingerY)
+            fingerLastAt = SystemClock.uptimeMillis()
+            fingerWatchdog.removeCallbacks(fingerIdleTick)
+        }
+        holdLocked = true
+        diag("触摸板按住（手指）")
+        return true
+    }
+
+    /** 触摸档的按住结束：抬手。用 CANCEL 收尾，免得被目标合成成一次点击 */
+    @Synchronized
+    fun touchHoldEnd() {
+        holdLocked = false
+        endTouchDrag()
+        diag("触摸板放下（手指）")
+    }
+
     /** 左键是否处于「按住锁定」状态（长按触控板进入） */
     @Volatile
     private var holdLocked = false
@@ -702,6 +749,12 @@ object ShizukuInjector {
         val loY = sh * 0.12f
         val hiY = sh * 0.88f
         if (nx < loX || nx > hiX || ny < loY || ny > hiY || inOwnOverlay(nx, ny)) {
+            if (holdLocked) {
+                // 按住期间不能抬手：一抬手目标就认为这段拖拽结束了（正是「一拖就松」）。
+                // 到边界就夹住不动，手势继续保持按住，等手往回走再继续搬。
+                fingerLastAt = now
+                return true
+            }
             // 顶到边界、或者要走回我们自己的触控板上：抬手，下一拍重新按下。
             // 手指不能黏在屏幕边上出不来，更不能压在自己的小板上去（那是无限点击的来源）
             endTouchDrag()
@@ -910,6 +963,12 @@ object ShizukuInjector {
             }
         }
         diag(if (ok) "左键按住 ok" else "左键按住 失败(${tries}次)")
+        // 没真按下去就别留着「按住」标记：否则后面每一帧位移都会带按钮状态，
+        // 系统那边却没人真的按着，等于凭空造出一段拖拽
+        if (!ok) {
+            heldButton = 0
+            mouseDownTime = 0L
+        }
         return ok
     }
 
