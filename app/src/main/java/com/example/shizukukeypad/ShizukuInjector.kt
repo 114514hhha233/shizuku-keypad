@@ -564,6 +564,48 @@ object ShizukuInjector {
     private var fingerX = 0f
     private var fingerY = 0f
 
+    /** 触摸位移的倍率：目标自己还会乘一道灵敏度（盖世游戏默认 65%），这里先压一半找回 1:1 */
+    private var touchGain = 0.5f
+
+    // 我们自己的浮层（触控板/工具条）在屏幕上的范围：注入的落点进到里面就打到自己人，
+    // 表现就是「光标压在触控板上 → 无限点击、卡死」。命中就跳过/绕开。
+    @Volatile
+    private var avoidL = -1f
+
+    @Volatile
+    private var avoidT = -1f
+
+    @Volatile
+    private var avoidR = -1f
+
+    @Volatile
+    private var avoidB = -1f
+
+    fun setAvoidRect(l: Int, t: Int, r: Int, b: Int) {
+        avoidL = l.toFloat()
+        avoidT = t.toFloat()
+        avoidR = r.toFloat()
+        avoidB = b.toFloat()
+    }
+
+    private fun inOwnOverlay(x: Float, y: Float): Boolean {
+        if (avoidL < 0f) return false
+        return x >= avoidL && x <= avoidR && y >= avoidT && y <= avoidB
+    }
+
+    /** 挑一个不压在自己浮层上的起点给虚拟手指用 */
+    private fun pickFingerStart(sw: Float, sh: Float): Pair<Float, Float> {
+        val candidates = arrayOf(
+            sw * 0.5f to sh * 0.5f,
+            sw * 0.5f to sh * 0.30f,
+            sw * 0.5f to sh * 0.70f,
+            sw * 0.30f to sh * 0.50f,
+            sw * 0.70f to sh * 0.50f
+        )
+        for (c in candidates) if (!inOwnOverlay(c.first, c.second)) return c
+        return sw * 0.5f to sh * 0.5f
+    }
+
     @Volatile
     private var fingerLastAt = 0L
 
@@ -598,28 +640,47 @@ object ShizukuInjector {
     @Synchronized
     private fun touchDragMove(x: Float, y: Float): Boolean {
         val d = relStep(x, y)
+        return fingerStep(d.first, d.second)
+    }
+
+    /**
+     * 直接喂「手指在触控板上的原始增量」。
+     *
+     * 为什么不走光标坐标：光标夹在屏幕边界上，拖到边就再也不动了 ——
+     * 但目标那边的光标才刚走到一半，表现就是「拖到一半突然断掉」。
+     * 触摸档根本不用我们的坐标，所以直接拿原始增量，跟屏幕边界彻底解耦。
+     */
+    @Synchronized
+    fun touchDragFeed(dx: Float, dy: Float): Boolean {
+        if (moveMode != MOVE_TOUCH_DRAG) return false
+        return fingerStep(dx, dy)
+    }
+
+    @Synchronized
+    private fun fingerStep(dx: Float, dy: Float): Boolean {
         val now = SystemClock.uptimeMillis()
         val sw = screenW.toFloat()
         val sh = screenH.toFloat()
         if (fingerId < 0) {
-            // 新手势：在屏幕中心按下（中心不会落在我们自己的触控板/按键上）
-            fingerX = sw * 0.5f
-            fingerY = sh * 0.5f
+            // 新手势：挑一个不压在自己浮层上的落点按下
+            val start = pickFingerStart(sw, sh)
+            fingerX = start.first
+            fingerY = start.second
             fingerId = touchDown(fingerX, fingerY)
             fingerLastAt = now
             moveSends++
             fingerWatchdog.removeCallbacks(fingerIdleTick)
             fingerWatchdog.postDelayed(fingerIdleTick, 60L)
-            return true
         }
-        val nx = fingerX + d.first
-        val ny = fingerY + d.second
+        val nx = fingerX + dx * touchGain
+        val ny = fingerY + dy * touchGain
         val loX = sw * 0.12f
         val hiX = sw * 0.88f
         val loY = sh * 0.12f
         val hiY = sh * 0.88f
-        if (nx < loX || nx > hiX || ny < loY || ny > hiY) {
-            // 顶到边界就抬手，下一拍在中心重新按下：手指不能黏在屏幕边上出不来
+        if (nx < loX || nx > hiX || ny < loY || ny > hiY || inOwnOverlay(nx, ny)) {
+            // 顶到边界、或者要走回我们自己的触控板上：抬手，下一拍重新按下。
+            // 手指不能黏在屏幕边上出不来，更不能压在自己的小板上去（那是无限点击的来源）
             endTouchDrag()
             fingerLastAt = now
             return true
@@ -636,7 +697,9 @@ object ShizukuInjector {
     /** 位移（异步）：拖动时由 MouseEngine 按固定节拍调用，不阻塞、不丢帧 */
     @Synchronized
     fun mouseMove(x: Float, y: Float): Boolean {
-        if (moveMode == MOVE_TOUCH_DRAG) return touchDragMove(x, y)
+        // 触摸档不吃光标坐标：光标会被屏幕边界夹住，而那一边根本没走到一半。
+        // 它由 touchDragFeed() 直接喂原始手指增量，这里什么都不做。
+        if (moveMode == MOVE_TOUCH_DRAG) return true
         hoverActive = true
         val t0 = SystemClock.uptimeMillis()
         val ok = injectAsync(buildMove(x, y, 0, 0L))
@@ -649,9 +712,8 @@ object ShizukuInjector {
     @Synchronized
     fun mouseMoveSync(x: Float, y: Float): Boolean {
         if (moveMode == MOVE_TOUCH_DRAG) {
-            val ok = touchDragMove(x, y)
             endTouchDrag()   // 松手定格：虚拟手指跟着抬起来
-            return ok
+            return true
         }
         hoverActive = true
         val t0 = SystemClock.uptimeMillis()
@@ -663,12 +725,19 @@ object ShizukuInjector {
     /** 一次完整点击：悬停对齐 → 按下 → 90ms → 抬起（再补一发抬起兜底） */
     @Synchronized
     fun mouseClick(button: Int, x: Float, y: Float, touchFallback: Boolean = true): Boolean {
-        val t0 = SystemClock.uptimeMillis()
         val name = when (button) {
             MotionEvent.BUTTON_PRIMARY -> "左键"
             MotionEvent.BUTTON_SECONDARY -> "右键"
             else -> "中键"
         }
+        // 光标压在自己的触控板/工具条上时绝不发点击：那一发会被我们自己的窗口收下，
+        // 变成「按下 → 触发点击 → 再发 → 再触发」，就是那个无限循环点击、卡死的死结。
+        // 这种情况本来也没有可点的东西（点的是自己的控制面板），直接丢掉。
+        if (inOwnOverlay(x, y)) {
+            diag("$name 落点在自己的浮层上,已丢弃")
+            return false
+        }
+        val t0 = SystemClock.uptimeMillis()
         // 先把上一轮可能卡住的"按下"清掉：没有按下配对的抬起系统直接丢，不会有副作用
         runCatching {
             injectResult(mouseEvent(MotionEvent.ACTION_UP, x, y, 0,
@@ -781,6 +850,11 @@ object ShizukuInjector {
 
     @Synchronized
     fun mouseButtonDown(button: Int, x: Float, y: Float): Boolean {
+        // 同 mouseClick：落点在自己的浮层上就不发，否则会自己按自己、无限循环
+        if (inOwnOverlay(x, y)) {
+            diag("左键按住 落点在自己的浮层上,已丢弃")
+            return false
+        }
         hoverFirst(x, y)
         heldButton = button
         var ok = false

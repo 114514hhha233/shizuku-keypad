@@ -667,6 +667,7 @@ class KeypadOverlay(private val context: Context) {
                 dragLayer?.let { v -> runCatching { wm.updateViewLayout(v, p) } }
             }
         }
+        syncAvoidRect()
     }
 
     /** 恢复默认布局 */
@@ -1277,6 +1278,8 @@ class KeypadOverlay(private val context: Context) {
             v.visibility = vis
             runCatching { wm.updateViewLayout(v, p) }
         }
+        // 板子可触摸时才需要把它从注入落点里排除；被让出去时必须清空，否则全屏跟手点不了那一块
+        syncAvoidRect()
     }
 
     /**
@@ -2231,6 +2234,10 @@ class KeypadOverlay(private val context: Context) {
             hotCursorTravel[id] = travel
             if (travel > touchSlop) hotCursorMoved.add(id)
             if (id !in hotCursorMoved) return
+            // 触摸档：原始手指增量直接喂注入器，绕开会被屏幕边界夹住的光标
+            if (ShizukuInjector.moveMode == ShizukuInjector.MOVE_TOUCH_DRAG) {
+                ShizukuInjector.touchDragFeed(dx * mouseGain, dy * mouseGain)
+            }
             if (padAbsolute) {
                 // 云游戏鼠标：手指在哪，光标就在哪（1:1 直通，不累积、不放大）
                 mouseX = x.coerceIn(0f, (screenW - 1).toFloat())
@@ -3813,6 +3820,10 @@ class KeypadOverlay(private val context: Context) {
             if (!padDragMoved && padEvdevTravel > dp(4).toFloat()) padDragMoved = true
             if (!padDragMoved) return true
             val gain = mouseGain
+            // 触摸档：原始手指增量直接喂注入器，绕开光标坐标（光标会被屏幕边界夹住）
+            if (ShizukuInjector.moveMode == ShizukuInjector.MOVE_TOUCH_DRAG) {
+                ShizukuInjector.touchDragFeed(dx * gain, dy * gain)
+            }
             synchronized(padLock) {
                 if (padAbsolute) {
                     mouseX = x.coerceIn(0f, (screenW - 1).toFloat())
@@ -3845,6 +3856,10 @@ class KeypadOverlay(private val context: Context) {
         padDragLastY = y
         if (abs(dx) + abs(dy) > 1f) padDragMoved = true
         if (!padDragMoved) return
+        // 触摸档：位移直接按「手指增量」喂给注入器，不经过会被屏幕边界夹住的光标
+        if (ShizukuInjector.moveMode == ShizukuInjector.MOVE_TOUCH_DRAG) {
+            ShizukuInjector.touchDragFeed(dx * mouseGain, dy * mouseGain)
+        }
         val gain = mouseGain
         if (padAbsolute) {
             mouseX = x.coerceIn(0f, (screenW - 1).toFloat())
@@ -4188,6 +4203,25 @@ class KeypadOverlay(private val context: Context) {
      */
     private fun injectHoverAtCursor() {
         MouseEngine.setTarget(mouseX, mouseY)
+        syncAvoidRect()
+    }
+
+    /**
+     * 把触控板在屏幕上的范围告诉注入器：注入的触摸/点击落进这块区域会打到我们自己，
+     * 表现就是「光标压在触控板上 → 无限点击、卡死」。板子被让出去（全屏跟手）时清空这个范围。
+     */
+    private fun syncAvoidRect() {
+        val p = dragParams ?: return
+        val v = dragLayer ?: return
+        val touchable = v.visibility == View.VISIBLE &&
+            (p.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE) == 0
+        if (!touchable) {
+            ShizukuInjector.setAvoidRect(-1, -1, -1, -1)
+            return
+        }
+        val w = if (v.width > 0) v.width else dp(280)
+        val h = if (v.height > 0) v.height else dp(180)
+        ShizukuInjector.setAvoidRect(p.x, p.y, p.x + w, p.y + h)
     }
 
     /** 松手/定格：最后一帧用同步注入送达，避免最终位置丢在队列里 */
