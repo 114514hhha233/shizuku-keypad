@@ -28,8 +28,8 @@ android {
         applicationId = "com.example.shizukukeypad"
         minSdk = 26
         targetSdk = 34
-        versionCode = 47
-        versionName = "1.8.7"
+        versionCode = 48
+        versionName = "1.8.8"
     }
 
     signingConfigs {

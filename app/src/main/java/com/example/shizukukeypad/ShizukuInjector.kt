@@ -622,12 +622,27 @@ object ShizukuInjector {
     private val fingerIdleTick = object : Runnable {
         override fun run() {
             if (fingerId < 0) return
+            // 左键按住（拖动锁定）期间绝不自己抬手：一抬手目标那边就认为这段拖拽结束了，
+            // 表现就是「长按刚锁上，一拖又被取消」。等锁定解除再正常收尾。
+            if (holdLocked) {
+                fingerWatchdog.postDelayed(this, 200L)
+                return
+            }
             if (SystemClock.uptimeMillis() - fingerLastAt >= 130L) {
                 endTouchDrag()
             } else {
                 fingerWatchdog.postDelayed(this, 50L)
             }
         }
+    }
+
+    /** 左键是否处于「按住锁定」状态（长按触控板进入） */
+    @Volatile
+    private var holdLocked = false
+
+    fun setHoldLocked(locked: Boolean) {
+        holdLocked = locked
+        if (!locked) endTouchDrag()
     }
 
     /** 抬起虚拟手指：移动停顿、切档、退出时都走这里，避免它一直按在屏幕上 */

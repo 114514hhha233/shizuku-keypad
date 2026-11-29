@@ -184,6 +184,8 @@ class KeypadOverlay(private val context: Context) {
     private var padTwoActive = false
     @Volatile
     private var padDragMoved = false
+    /** 这一段手势累计走过的距离（dp 前的像素），用来判断「到底算不算动了」 */
+    private var padTravel = 0f
 
     /** 触控板状态锁 */
     private val padLock = Any()
@@ -2533,8 +2535,7 @@ class KeypadOverlay(private val context: Context) {
      * 2. 窗口参数回到 UI 线程改、并且等它落地。以前在注入线程上调 updateViewLayout，
      *    低版本上常常「参数改了、窗口还没重排」，注入的按键就打在自家浮层上，等于没注入。
      */
-    private fun withOverlayUntouchable(block: () -> Boolean) {
-        val px = mouseX
+    private fun withOverlayUntouchable(block: () -> Boolean) {        val px = mouseX
         val py = mouseY
         val restore = mutableListOf<Pair<View, WindowManager.LayoutParams>>()
 
@@ -2554,7 +2555,9 @@ class KeypadOverlay(private val context: Context) {
             flip(v, v.layoutParams as? WindowManager.LayoutParams, pressCounts.containsKey(id))
         }
         flip(toolbar, toolbarParams)
-        flip(dragLayer, dragParams)
+        // 触控板绝对不能让路：手指正按在板子上拖光标时把它设成不可触摸，
+        // 系统会立刻给这块窗口发 CANCEL —— 表现就是「长按刚进入按住，一拖就被取消」。
+        // 而且光标压在板子上时我们本来就不发点击（见 ShizukuInjector 的自家落点拦截）。
 
         val restoreNow = Runnable {
             if (restore.isEmpty()) return@Runnable
@@ -3728,9 +3731,12 @@ class KeypadOverlay(private val context: Context) {
     // ==================== 触控板拖动（支持从按键窗口转交手指） ====================
 
     private fun beginPadDrag(x: Float, y: Float): Boolean {
-        if (padDragActive) return false
+        // 上一段手势如果被系统 CANCEL 掉了（注入按键打断了窗口触摸），这里不会收到 UP，
+        // padDragActive 会一直挂着、板子就"按不动"了。新的按下永远代表新的一段。
+        if (padDragActive) cancelPadDrag()
         padDragActive = true
         padDragMoved = false
+        padTravel = 0f
         padDragLastX = x
         padDragLastY = y
         padEvdevId = -1
@@ -3861,6 +3867,7 @@ class KeypadOverlay(private val context: Context) {
         val dy = y - padDragLastY
         padDragLastX = x
         padDragLastY = y
+        padTravel += abs(dx) + abs(dy)
         if (abs(dx) + abs(dy) > 1f) padDragMoved = true
         if (!padDragMoved) return
         // 触摸档：位移直接按「手指增量」喂给注入器，不经过会被屏幕边界夹住的光标
@@ -3905,11 +3912,13 @@ class KeypadOverlay(private val context: Context) {
             KeyStore.saveCursor(context, mouseX / screenW.toFloat(), mouseY / screenH.toFloat())
             return
         }
-        if (padDragMoved) {
-            flushHover()
-        } else if (mouseLeftHeld) {
-            // 左键锁定状态下，轻点触控板 = 松开左键
+        if (mouseLeftHeld) {
+            // 按住状态下抬手 = 放下。长按进入按住 → 拖动 → 抬手松开，
+            // 这才是桌面上的「拖拽」，不需要再补一次点击去解。
+            if (padDragMoved) flushHover()
             setMouseLeftHeld(false)
+        } else if (padDragMoved) {
+            flushHover()
         } else {
             val tx = mouseX
             val ty = mouseY
@@ -3924,6 +3933,8 @@ class KeypadOverlay(private val context: Context) {
     private fun setMouseLeftHeld(held: Boolean) {
         if (mouseLeftHeld == held) return
         mouseLeftHeld = held
+        // 触摸档：按住期间虚拟手指不许自动抬手，否则目标那边会认为拖拽已经结束
+        ShizukuInjector.setHoldLocked(held)
         val tx = mouseX
         val ty = mouseY
         withOverlayUntouchable {
@@ -3940,6 +3951,7 @@ class KeypadOverlay(private val context: Context) {
     private fun releaseMouseLeft() {
         if (!mouseLeftHeld) return
         mouseLeftHeld = false
+        ShizukuInjector.setHoldLocked(false)
         val tx = mouseX
         val ty = mouseY
         withOverlayUntouchable { ShizukuInjector.mouseButtonUp(tx, ty) }
@@ -4033,10 +4045,13 @@ class KeypadOverlay(private val context: Context) {
         }
 
         val longPress = Runnable {
-            // 长按且没移动：切换左键按住（拖拽锁定）
-            if (padDragActive && !padDragMoved && !twoActive) {
+            // 长按 = 把左键按下去（进入按住态），之后移动就是拖动。
+            // 判「没动」用累计距离而不是 padDragMoved：后者 1px 抖动就算动，
+            // 手指按着不动时的手抖本来就有几像素，用它判长按几乎永远不成立。
+            val moved = padTravel > dp(8).toFloat() || padEvdevTravel > dp(8).toFloat()
+            if (padDragActive && !moved && !twoActive) {
                 longFired = true
-                setMouseLeftHeld(!mouseLeftHeld)
+                if (!mouseLeftHeld) setMouseLeftHeld(true)
             }
         }
 
