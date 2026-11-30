@@ -476,6 +476,7 @@ class KeypadOverlay(private val context: Context) {
         val outMode = KeyStore.loadMouseOutput(context)
         cloudMouse = outMode == 0
         mouseRelative = outMode == 1
+        nativePad = outMode == 3
         ShizukuInjector.moveMode = when (outMode) {
             0 -> ShizukuInjector.MOVE_HOVER_ABS
             2 -> ShizukuInjector.MOVE_TOUCH_DRAG
@@ -508,11 +509,19 @@ class KeypadOverlay(private val context: Context) {
     }
 
     /**
-     * 鼠标输出方式（主页三选一）：0 直通 / 1 相对 / 2 触摸板（模拟器）。
+     * 有的目标（盖世游戏这类）自己的触控板本来就是好的：它自己收手指、自己搬光标。
+     * 这时候我们最该做的是「别碰触摸」——收起触控板小窗、一根虚拟手指都不发，
+     * 只保留按键注入。位移交给它，跟手就是原生的跟手。
+     */
+    private var nativePad = false
+
+    /**
+     * 鼠标输出方式（主页四选一）：0 直通 / 1 相对 / 2 触摸板（注入手指）/ 3 原生触摸板（不接管触摸）。
      * 一个选项同时决定「光标坐标怎么算」和「位移事件怎么发」，不用再组合两个开关。
      */
     fun setMouseOutput(mode: Int) {
-        val m = mode.coerceIn(0, 2)
+        val m = mode.coerceIn(0, 3)
+        nativePad = m == 3
         KeyStore.saveMouseOutput(context, m)
         when (m) {
             0 -> {
@@ -523,10 +532,18 @@ class KeypadOverlay(private val context: Context) {
                 ShizukuInjector.moveMode = ShizukuInjector.MOVE_HOVER_REL
                 applyOutputFlags(cloud = false, relative = true)
             }
-            else -> {
+            2 -> {
                 ShizukuInjector.moveMode = ShizukuInjector.MOVE_TOUCH_DRAG
                 applyOutputFlags(cloud = false, relative = false)
             }
+            else -> {
+                // 原生档只是一个普通鼠标：按键要按真鼠标的方式发，位移一概不发
+                ShizukuInjector.moveMode = ShizukuInjector.MOVE_HOVER_REL
+                applyOutputFlags(cloud = false, relative = true)
+            }
+        }
+        if (mouseOn) {
+            if (nativePad) removeDragLayer() else buildDragLayer()
         }
         ShizukuInjector.resetRelativeAnchor()
         MouseEngine.invalidatePosition()
@@ -2250,6 +2267,12 @@ class KeypadOverlay(private val context: Context) {
     }
 
     private fun onEvdev(action: Int, id: Int, x: Float, y: Float) {
+        // 原生触摸板档：位移归目标自己，我们连指针都不碰 —— 碰一下就把它自己的手势搅了。
+        // 但热区按键还要靠旁听喂（热区窗口本身不接收触摸），所以只跳过鼠标那段。
+        if (nativePad) {
+            ui.post { handleHotTouch(action, id, x, y) }
+            return
+        }
         // 触控板位移在旁听线程上直接算，不绕 UI 线程：
         // 一旦绕过去，别的应用（尤其游戏）把 CPU 一挤，UI 线程一卡，
         // 注入节奏就跟着塌 —— 用户看到的就是「开着别的软件更容易卡」。
@@ -3715,7 +3738,7 @@ class KeypadOverlay(private val context: Context) {
         mouseOn = true
         refreshBarLabels()
         buildCursor()
-        buildDragLayer()
+        if (!nativePad) buildDragLayer()
         refreshEvdev()
         raiseOverlayAboveLayer()
         toast(getString(R.string.toast_mouse_pad_hint))
@@ -4527,7 +4550,7 @@ class KeypadOverlay(private val context: Context) {
      */
     private fun applyCursorVisibility() {
         val v = cursorView ?: return
-        val hide = mouseOn && ShizukuInjector.moveMode == ShizukuInjector.MOVE_TOUCH_DRAG
+        val hide = mouseOn && (nativePad || ShizukuInjector.moveMode == ShizukuInjector.MOVE_TOUCH_DRAG)
         val want = if (hide) View.GONE else View.VISIBLE
         if (v.visibility != want) v.visibility = want
     }

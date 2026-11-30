@@ -44,6 +44,7 @@
     <string name="mouse_output_relative">Relative (default) - normal apps, desktop</string>
     <string name="mouse_output_direct">Direct - cursor follows your finger, drag anywhere</string>
     <string name="mouse_output_touch">Touchpad - Android PC emulators with their own cursor</string>
+    <string name="mouse_output_native">Native touchpad - let the emulator move its own cursor; we only send buttons</string>
     <string name="touch_gain_label_default">Touch-mode sensitivity (emulator): 100%</string>
     <string name="block_ime">Block system IME</string>
     <string name="block_ime_desc">On: while virtual keys are shown, a built-in blank IME takes over so the system keyboard cannot cover the screen or turn letters into Chinese\nRestores the previous IME when keys are hidden or the app exits\nRequires Shizuku authorization</string>

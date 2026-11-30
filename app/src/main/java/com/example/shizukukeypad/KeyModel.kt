@@ -635,12 +635,12 @@ object KeyStore {
      */
     fun loadMouseOutput(ctx: Context): Int {
         val sp = sp(ctx)
-        if (sp.contains(K_MOUSE_OUTPUT)) return sp.getInt(K_MOUSE_OUTPUT, 1).coerceIn(0, 2)
+        if (sp.contains(K_MOUSE_OUTPUT)) return sp.getInt(K_MOUSE_OUTPUT, 1).coerceIn(0, 3)
         return if (sp.getBoolean(K_CLOUD_MOUSE, false)) 0 else 1
     }
 
     fun saveMouseOutput(ctx: Context, value: Int) {
-        sp(ctx).edit().putInt(K_MOUSE_OUTPUT, value.coerceIn(0, 2)).apply()
+        sp(ctx).edit().putInt(K_MOUSE_OUTPUT, value.coerceIn(0, 3)).apply()
     }
 
     fun saveTouchGain(ctx: Context, value: Int) {

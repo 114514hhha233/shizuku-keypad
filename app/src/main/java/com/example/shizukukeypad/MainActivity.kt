@@ -309,11 +309,12 @@ class MainActivity : Activity() {
      */
     private fun setupMouseOutput() {
         val group = findViewById<RadioGroup>(R.id.radioMouseOutput) ?: return
-        val saved = KeyStore.loadMouseOutput(this).coerceIn(0, 2)
+        val saved = KeyStore.loadMouseOutput(this).coerceIn(0, 3)
         group.check(
             when (saved) {
                 0 -> R.id.rbOutDirect
                 2 -> R.id.rbOutTouch
+                3 -> R.id.rbOutNative
                 else -> R.id.rbOutRelative
             }
         )
@@ -321,6 +322,7 @@ class MainActivity : Activity() {
             val mode = when (checkedId) {
                 R.id.rbOutDirect -> 0
                 R.id.rbOutTouch -> 2
+                R.id.rbOutNative -> 3
                 else -> 1
             }
             KeyStore.saveMouseOutput(this@MainActivity, mode)

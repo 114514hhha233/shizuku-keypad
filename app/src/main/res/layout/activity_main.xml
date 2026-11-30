@@ -110,6 +110,12 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:text="@string/mouse_output_touch" />
+
+                        <RadioButton
+                            android:id="@+id/rbOutNative"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="@string/mouse_output_native" />
                     </RadioGroup>
 
                     <TextView
