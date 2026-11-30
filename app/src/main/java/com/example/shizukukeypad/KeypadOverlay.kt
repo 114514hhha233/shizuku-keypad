@@ -2266,9 +2266,12 @@ class KeypadOverlay(private val context: Context) {
         if (!hotMode) return
         if (action == EvdevTouch.UP) {
             cancelHoldLongPress()
-            if (mouseLeftHeld && !padTwoActive && hotCursorLast.containsKey(id)) {
+            if (mouseLeftHeld && !padTwoActive && hotCursorLast.containsKey(id) &&
+                (holdOwnerId == -1 || holdOwnerId == id)
+            ) {
                 if (hotCursorMoved.contains(id)) flushHover()
-                setMouseLeftHeld(false)
+                holdOwnerId = -1
+                setMouseLeftHeld(false, "全屏抬手")
             }
             // 摇杆：抬手就松开方向和触点，摇杆头弹回中心
             hotJoys.remove(id)?.let { kid ->
@@ -2366,6 +2369,7 @@ class KeypadOverlay(private val context: Context) {
             // 全屏跟手也一样：停住 450ms 就把左键按下去，之后滑动就是拖动
             padEvdevTravel = 0f
             padTravel = 0f
+            holdOwnerId = id
             armHoldLongPress()
         }
     }
@@ -3928,10 +3932,12 @@ class KeypadOverlay(private val context: Context) {
             padEvdevLostAt = SystemClock.uptimeMillis()
             padEvdevLastAt = 0L
             cancelHoldLongPress()
-            // 按住态下抬手 = 放下（自然拖拽）：不松开的话目标那边会一直以为按着
-            if (mouseLeftHeld && !padTwoActive) {
+            // 按住态下抬手 = 放下（自然拖拽）：不松开的话目标那边会一直以为按着。
+            // 但只有「发起按住的那根手指」才有资格放下，别的 id 抬手一律不动。
+            if (mouseLeftHeld && !padTwoActive && (holdOwnerId == -1 || holdOwnerId == id)) {
                 if (padDragMoved) flushHover()
-                setMouseLeftHeld(false)
+                holdOwnerId = -1
+                setMouseLeftHeld(false, "旁听抬手")
             }
             return true
         }
@@ -3996,8 +4002,10 @@ class KeypadOverlay(private val context: Context) {
         if (mouseLeftHeld) {
             // 按住状态下抬手 = 放下。长按进入按住 → 拖动 → 抬手松开，
             // 这才是桌面上的「拖拽」，不需要再补一次点击去解。
+            // 谁能走到这里：holdOwnerId 已归零，或者旁听已经不喂数据了（见 holdOwnedByEvdev）
+            holdOwnerId = -1
             if (padDragMoved) flushHover()
-            setMouseLeftHeld(false)
+            setMouseLeftHeld(false, "窗口抬手")
         } else if (padDragMoved) {
             flushHover()
         } else {
@@ -4011,7 +4019,7 @@ class KeypadOverlay(private val context: Context) {
     }
 
     /** 切换左键按住状态（长按触控板触发） */
-    private fun setMouseLeftHeld(held: Boolean) {
+    private fun setMouseLeftHeld(held: Boolean, reason: String = "") {
         if (mouseLeftHeld == held) return
         mouseLeftHeld = held
         // 触摸档：按住期间虚拟手指不许自动抬手，否则目标那边会认为拖拽已经结束
@@ -4031,13 +4039,15 @@ class KeypadOverlay(private val context: Context) {
                 ShizukuInjector.mouseButtonUp(tx, ty)
             }
         }
-        toast(getString(if (held) R.string.toast_left_held else R.string.toast_left_released))
+        val base = getString(if (held) R.string.toast_left_held else R.string.toast_left_released)
+        toast(if (reason.isEmpty()) base else "$base（$reason）")
     }
 
     /** 触控板被移除时把锁定的左键松开，避免卡在按下状态 */
     private fun releaseMouseLeft() {
         if (!mouseLeftHeld) return
         mouseLeftHeld = false
+        holdOwnerId = -1
         ShizukuInjector.setHoldLocked(false)
         val tx = mouseX
         val ty = mouseY
@@ -4060,6 +4070,23 @@ class KeypadOverlay(private val context: Context) {
     // 定时器会跟着手势一起消失，表现就是「长按没反应」。旁听看的是原始触摸流，
     // 不受窗口 CANCEL 影响，所以长按判定放这里最稳。
     private var holdSeq = 0
+
+    /**
+     * 谁按下的谁松开：发起「按住左键」的那根物理手指 id，-1 表示没人认领。
+     *
+     * 手指拖出触控板那块小窗时，窗口会收到 ACTION_CANCEL；手指短暂抖动也会有别的路径
+     * 收到 UP。那些通道一律不许替我们松手，否则表现就是「拖一段距离，按住被取消」。
+     * 只有真正按下去的那根手指抬起来，才允许松开。
+     */
+    private var holdOwnerId = -1
+
+    /**
+     * 这次按住是不是旁听那边在管、而且旁听还活着。
+     * 是的话窗口通道（小窗收 CANCEL / 收 UP）只当自己丢了手指，不许拆拖动、不许松手。
+     */
+    private fun holdOwnedByEvdev(): Boolean =
+        holdOwnerId != -1 && padEvdevLastAt > 0 &&
+            SystemClock.uptimeMillis() - padEvdevLastAt < 2500L
 
     private fun armHoldLongPress() {
         val seq = ++holdSeq
@@ -4279,7 +4306,9 @@ class KeypadOverlay(private val context: Context) {
                         }
                     }
                     if (id == activeId) {
-                        endPadDrag(tap = false)
+                        // 按住是旁听认领的、旁听还在喂：这只是窗口丢了这根手指（拖出小窗），
+                        // 拖动继续，别把 padDragActive 拆掉
+                        if (!holdOwnedByEvdev()) endPadDrag(tap = false)
                         activeId = -1
                     }
                     releasePadPointer(pointerToken(body, id), padKeyTargets)
@@ -4288,7 +4317,7 @@ class KeypadOverlay(private val context: Context) {
                 MotionEvent.ACTION_UP -> {
                     body.removeCallbacks(longPress)
                     if (activeId != -1) {
-                        endPadDrag(tap = !longFired && !consumedTap)
+                        if (!holdOwnedByEvdev()) endPadDrag(tap = !longFired && !consumedTap)
                         activeId = -1
                     }
                     twoActive = false
@@ -4308,7 +4337,8 @@ class KeypadOverlay(private val context: Context) {
                 }
                 MotionEvent.ACTION_CANCEL -> {
                     body.removeCallbacks(longPress)
-                    cancelPadDrag()
+                    // 手指拖出小窗就会来一记 CANCEL。按住归旁听时不能在这里把拖动拆掉
+                    if (!holdOwnedByEvdev()) cancelPadDrag()
                     activeId = -1
                     twoActive = false
                     padTwoActive = false
