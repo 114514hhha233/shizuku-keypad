@@ -2370,6 +2370,7 @@ class KeypadOverlay(private val context: Context) {
             padEvdevTravel = 0f
             padTravel = 0f
             holdOwnerId = id
+            dropPendingHoldUp()
             armHoldLongPress()
         }
     }
@@ -3885,6 +3886,7 @@ class KeypadOverlay(private val context: Context) {
             return true
         }
         if (action == EvdevTouch.MOVE) {
+            if (id == holdOwnerId) dropPendingHoldUp()
             if (id != padEvdevId) {
                 // 手指停住 200ms 会被解绑，双指手势结束也会解绑。以前只有「重新按下」
                 // 才能绑回来，一次停顿就把整段拖动丢进每秒几条的窗口通道 —— 表现出来
@@ -3932,12 +3934,12 @@ class KeypadOverlay(private val context: Context) {
             padEvdevLostAt = SystemClock.uptimeMillis()
             padEvdevLastAt = 0L
             cancelHoldLongPress()
-            // 按住态下抬手 = 放下（自然拖拽）：不松开的话目标那边会一直以为按着。
-            // 但只有「发起按住的那根手指」才有资格放下，别的 id 抬手一律不动。
+            // 只有「发起按住的那根手指」才有资格放下，别的 id 抬手一律不动；
+            // 而且这一记 UP 先当可疑，留 180ms 看手指会不会回来（见 holdUpRelease）
             if (mouseLeftHeld && !padTwoActive && (holdOwnerId == -1 || holdOwnerId == id)) {
-                if (padDragMoved) flushHover()
-                holdOwnerId = -1
-                setMouseLeftHeld(false, "旁听抬手")
+                pendingHoldUpId = id
+                ui.removeCallbacks(holdUpRelease)
+                ui.postDelayed(holdUpRelease, 180L)
             }
             return true
         }
@@ -4048,6 +4050,7 @@ class KeypadOverlay(private val context: Context) {
         if (!mouseLeftHeld) return
         mouseLeftHeld = false
         holdOwnerId = -1
+        dropPendingHoldUp()
         ShizukuInjector.setHoldLocked(false)
         val tx = mouseX
         val ty = mouseY
@@ -4084,6 +4087,34 @@ class KeypadOverlay(private val context: Context) {
      * 这次按住是不是旁听那边在管、而且旁听还活着。
      * 是的话窗口通道（小窗收 CANCEL / 收 UP）只当自己丢了手指，不许拆拖动、不许松手。
      */
+    /**
+     * 旁听说这根手指抬起来了 —— 先别信。
+     *
+     * 手机触摸屏在手指还按着的时候也会零星飘一记 `ABS_MT_TRACKING_ID ffffffff`
+     * （slot 重新分配、防误触、驱动丢帧都会）。真抬手和这一记飘 UP 的区别是：
+     * 真抬手之后这根手指不会再有事件，飘 UP 之后下一帧 MOVE 就回来了。
+     * 所以留 180ms 宽限：这段时间里同一根手指回来就不松，只有彻底没回来才算真抬手。
+     */
+    private var pendingHoldUpId = -1
+
+    private val holdUpRelease = Runnable {
+        val id = pendingHoldUpId
+        pendingHoldUpId = -1
+        if (id == -1 || !mouseLeftHeld) return@Runnable
+        if (holdOwnerId != id) return@Runnable
+        holdOwnerId = -1
+        if (padDragMoved) flushHover()
+        // 真抬手：顺手把这一段的原始事件落盘，出问题直接取文件看
+        EvdevTouch.dumpToFile(context, "hold_release")
+        setMouseLeftHeld(false, "旁听抬手")
+    }
+
+    private fun dropPendingHoldUp() {
+        if (pendingHoldUpId == -1) return
+        pendingHoldUpId = -1
+        ui.removeCallbacks(holdUpRelease)
+    }
+
     private fun holdOwnedByEvdev(): Boolean =
         holdOwnerId != -1 && padEvdevLastAt > 0 &&
             SystemClock.uptimeMillis() - padEvdevLastAt < 2500L

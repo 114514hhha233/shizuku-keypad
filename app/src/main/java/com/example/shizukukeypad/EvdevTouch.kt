@@ -83,6 +83,31 @@ object EvdevTouch {
     var lastEventAt = 0L
         private set
 
+    /**
+     * 最近 120 条原始行（只在内存里滚一圈）。
+     * 指着「按住莫名松开」这类问题，光看我们自己的判断看不出来，得看你手机触摸屏到底发了什么。
+     * 真正要用的那一下会 dumpToFile()。
+     */
+    private val rawTail = ArrayDeque<String>()
+
+    private fun keepRaw(line: String) {
+        rawTail.addLast(line.trim())
+        while (rawTail.size > 120) rawTail.removeFirst()
+    }
+
+    /** 把最近这一段原始事件写进应用私有目录，用户拿文件管理器就能取出来发给我 */
+    fun dumpToFile(ctx: android.content.Context, tag: String) {
+        runCatching {
+            val dir = ctx.getExternalFilesDir(null) ?: ctx.filesDir
+            val f = java.io.File(dir, "evdev_$tag.txt")
+            f.writeText(
+                "# ${java.text.SimpleDateFormat("MM-dd HH:mm:ss", java.util.Locale.US).format(java.util.Date())}\n" +
+                    rawTail.joinToString("\n")
+            )
+            android.util.Log.i("KeypadPad", "dump -> ${f.absolutePath}")
+        }
+    }
+
     /** 多久没收到过事件（毫秒）；从没收到过返回 Long.MAX_VALUE */
     fun idleMs(): Long =
         if (lastEventAt == 0L) Long.MAX_VALUE
@@ -203,6 +228,7 @@ object EvdevTouch {
                     rawLeft--
                     status?.invoke("raw ${line.trim()}")
                 }
+                keepRaw(line)
                 val m = lineRe.find(line) ?: continue
                 if (m.groupValues[1] != d.path) continue
                 val type = m.groupValues[2]
