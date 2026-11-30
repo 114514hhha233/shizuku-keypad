@@ -3842,6 +3842,12 @@ class KeypadOverlay(private val context: Context) {
     /** 把某根内置手指认给触控板，从 (x, y) 起算位移 */
     private fun bindPadFinger(id: Int, x: Float, y: Float) {
         padEvdevId = id
+        if (mouseLeftHeld) {
+            // 按住期间驱动把 tracking id 重排了：归属跟着新 id 走，
+            // 否则宽限时间一到、旧 id 又被判定「没回来」，按住就被误松
+            holdOwnerId = id
+            dropPendingHoldUp()
+        }
         padEvdevLast.set(x, y)
         padEvdevTravel = 0f
         padEvdevLastAt = SystemClock.uptimeMillis()
@@ -3871,6 +3877,8 @@ class KeypadOverlay(private val context: Context) {
             // 新的一段手指：行程清零，重新起长按判定
             padEvdevTravel = 0f
             padTravel = 0f
+            holdOwnerId = id
+            dropPendingHoldUp()
             armHoldLongPress()
             val now = padFingerAt
             if (padDragActive && padEvdevId == -1) {
@@ -3892,7 +3900,9 @@ class KeypadOverlay(private val context: Context) {
                 // 才能绑回来，一次停顿就把整段拖动丢进每秒几条的窗口通道 —— 表现出来
                 // 就是「拖一拖突然卡死，得重启」。现在只要这颗手指落在板子里、又不在
                 // 双指手势里，就立刻重新认领（这一帧只对齐基准，不搬位移）。
-                if (padDragActive && !padTwoActive && mouseOn && padRectContains(x, y)) {
+                val canReclaim = padDragActive && !padTwoActive && mouseOn &&
+                    (padRectContains(x, y) || (mouseLeftHeld && pendingHoldUpId != -1))
+                if (canReclaim) {
                     bindPadFinger(id, x, y)
                     return true
                 }
@@ -4084,7 +4094,7 @@ class KeypadOverlay(private val context: Context) {
     private var holdOwnerId = -1
 
     /**
-     * 这次按住是不是旁听那边在管、而且旁听还活着。
+     * 这次按住是不是旁听那边在管、而且旁听还活着（或正处在 UP 宽限期）。
      * 是的话窗口通道（小窗收 CANCEL / 收 UP）只当自己丢了手指，不许拆拖动、不许松手。
      */
     /**
@@ -4116,8 +4126,8 @@ class KeypadOverlay(private val context: Context) {
     }
 
     private fun holdOwnedByEvdev(): Boolean =
-        holdOwnerId != -1 && padEvdevLastAt > 0 &&
-            SystemClock.uptimeMillis() - padEvdevLastAt < 2500L
+        holdOwnerId != -1 && (pendingHoldUpId != -1 ||
+            (padEvdevLastAt > 0 && SystemClock.uptimeMillis() - padEvdevLastAt < 2500L))
 
     private fun armHoldLongPress() {
         val seq = ++holdSeq
