@@ -34,6 +34,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.util.Log
 import android.widget.RadioGroup
+import android.widget.ScrollView
 import android.widget.Spinner
 import android.widget.Switch
 import android.widget.TextView
@@ -90,6 +91,7 @@ class KeypadOverlay(private val context: Context) {
     /** 热区模式总开关：true 时所有按键窗口不可触摸，靠旁听触摸屏坐标触发 */
     private var hotMode = false
     private var btnGame: ToolButton? = null
+    private var btnType: ToolButton? = null
     private var btnOneKey: ToolButton? = null
     private var btnMacro: ToolButton? = null
     private var btnAllKeys: ToolButton? = null
@@ -707,6 +709,7 @@ class KeypadOverlay(private val context: Context) {
         keyViews.values.forEach { runCatching { wm.removeViewImmediate(it) } }
         keyViews.clear()
         removeGameKeyboard()
+        removeTypePad()
         removeDragLayer()
         removeCursor()
         removeBall()
@@ -911,7 +914,7 @@ class KeypadOverlay(private val context: Context) {
         row1.addView(handle)
 
         btnEdit = barButton("✎", getString(if (editMode) R.string.toolbar_done else R.string.toolbar_edit), 48) { toggleEdit() }.also { row1.addView(it) }
-        row1.addView(barButton("＋", getString(R.string.toolbar_add), 40) { showKeyDialog(null) })
+        row1.addView(barButton("＋", getString(R.string.toolbar_add), 40) { promptAddMenu() })
         btnMacro = barButton("⚡", getString(R.string.toolbar_macro), 46) { toggleBindMode(1) }.also { row1.addView(it) }
         btnAllKeys = barButton(
             "◉",
@@ -929,6 +932,8 @@ class KeypadOverlay(private val context: Context) {
             toggleGameKeyboard()
             refreshBarLabels()
         }.also { row2.addView(it) }
+        btnType = barButton("⌨", getString(R.string.toolbar_type), 44) { toggleTypePad() }
+            .also { row2.addView(it) }
         btnOneKey = barButton("⊙", getString(if (oneKeyOn) R.string.toolbar_one_key_on else R.string.toolbar_one_key_off), 46) {
             setOneKeyOn(!oneKeyOn)
             refreshBarLabels()
@@ -956,6 +961,7 @@ class KeypadOverlay(private val context: Context) {
     private fun refreshBarLabels() {
         btnGame?.text = getString(if (gameKeyboardOn) R.string.toolbar_full_on else R.string.toolbar_full)
         btnOneKey?.text = getString(if (oneKeyOn) R.string.toolbar_one_key_on else R.string.toolbar_one_key_off)
+        btnType?.active = typePadView != null
         btnMouse?.text = getString(if (mouseOn) R.string.toolbar_mouse_on else R.string.toolbar_mouse)
         btnEdit?.text = getString(if (editMode) R.string.toolbar_done else R.string.toolbar_edit)
         btnMacro?.text = getString(if (bindMode == 1) R.string.toolbar_macro_active else R.string.toolbar_macro)
@@ -1070,36 +1076,244 @@ class KeypadOverlay(private val context: Context) {
         toast(getString(R.string.toast_preset_loaded, name))
     }
 
-    private fun promptMacroDialog(key: KeyItem) {
-        val et = EditText(themeCtx).apply {
-            hint = getString(R.string.macro_hint)
-            setText(key.macro)
-            setHintTextColor(0x888888)
-        }
-        val box = FrameLayout(themeCtx).apply {
-            setPadding(dp(20), dp(8), dp(20), 0)
-            addView(et)
-        }
+    /** 加号菜单：普通按键 / 直接新建一个宏按键（宏不用再绑到已有按键上） */
+    private fun promptAddMenu() {
         showDialog(
             AlertDialog.Builder(themeCtx)
-                .setTitle(getString(R.string.dialog_macro_title, key.label))
-                .setView(box)
-                .setMessage(R.string.dialog_macro_message)
+                .setTitle(R.string.dialog_add_key_title)
+                .setItems(
+                    arrayOf(
+                        getString(R.string.add_key_normal),
+                        getString(R.string.add_key_macro)
+                    )
+                ) { _, which ->
+                    if (which == 0) showKeyDialog(null) else promptNewMacroKey()
+                }
+        )
+    }
+
+    /** 新建一个宏按键：先图形化攒步骤，再把它放到屏幕中间 */
+    private fun promptNewMacroKey() {
+        val n = keys.count { it.macro.isNotBlank() } + 1
+        showMacroEditor(getString(R.string.add_key_macro), "") { macro ->
+            if (macro.isBlank()) {
+                toast(getString(R.string.toast_macro_invalid))
+                return@showMacroEditor
+            }
+            val item = KeyItem(
+                id = SystemClock.uptimeMillis(),
+                cx = 0.82f,
+                cy = 0.62f,
+                label = getString(R.string.macro_key_default_label, n),
+                keyCode = 0,
+                sizeDp = 56,
+                macro = macro
+            )
+            keys.add(item)
+            KeyStore.saveKeys(context, keys)
+            addKeyWindow(item)
+            bringToolbarToFront()
+            syncAnchorMarkers()
+            applyKeyTouchability()
+            // 新键默认落在右侧，进编辑模式方便直接拖到顺手的位置
+            if (!editMode) toggleEdit()
+            toast(getString(R.string.toast_macro_key_added, item.label))
+        }
+    }
+
+    /** 给已有按键绑宏（工具栏 ⚡ 点一下、再点那个按键进来） */
+    private fun promptMacroDialog(key: KeyItem) {
+        showMacroEditor(getString(R.string.dialog_macro_title, key.label), key.macro) { macro ->
+            if (macro.isNotEmpty() && MacroParser.parse(macro).isEmpty()) {
+                toast(getString(R.string.toast_macro_invalid))
+                return@showMacroEditor
+            }
+            key.macro = macro
+            KeyStore.saveKeys(context, keys)
+            toast(getString(if (macro.isEmpty()) R.string.toast_macro_disabled else R.string.toast_macro_saved))
+        }
+        bindMode = 0
+        refreshBarLabels()
+    }
+
+    /**
+     * 图形化宏编辑器：一步 = 一组同时按下的键；每一步单独一行，攒完还能看/改最终文本。
+     * 原来只有一个「Ctrl+Shift+K, A」这样的文本框，谁记得住语法。
+     */
+    private fun showMacroEditor(title: String, initial: String, onSave: (String) -> Unit) {
+        val steps = mutableListOf<List<Int>>()
+        MacroParser.parse(initial).forEach { steps.add(it) }
+
+        val root = LinearLayout(themeCtx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(6), dp(18), dp(2))
+        }
+        val tvSteps = TextView(themeCtx).apply {
+            textSize = 12f
+            typeface = android.graphics.Typeface.MONOSPACE
+            setTextColor(0xFF1B1B1B.toInt())
+            setPadding(0, dp(4), 0, dp(4))
+        }
+        val etRaw = EditText(themeCtx).apply {
+            hint = getString(R.string.macro_hint)
+            textSize = 12f
+            setHintTextColor(0x888888)
+        }
+        val row = LinearLayout(themeCtx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        var syncing = false
+
+        fun render(syncRaw: Boolean) {
+            tvSteps.text = if (steps.isEmpty()) {
+                getString(R.string.macro_steps_empty)
+            } else {
+                steps.mapIndexed { i, codes ->
+                    "${i + 1}. " + codes.joinToString(" + ") { KeyCatalog.labelOf(themeCtx, it) }
+                }.joinToString("\n")
+            }
+            if (syncRaw) {
+                syncing = true
+                etRaw.setText(steps.joinToString(", ") { line -> line.joinToString("+") { macroToken(it) } })
+                etRaw.setSelection(etRaw.text?.length ?: 0)
+                syncing = false
+            }
+        }
+
+        fun chip(label: String, onClick: () -> Unit): TextView = TextView(themeCtx).apply {
+            text = label
+            textSize = 12f
+            gravity = Gravity.CENTER
+            setTextColor(0xFF1B5FE0.toInt())
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+            setOnClickListener { onClick() }
+        }
+
+        row.addView(
+            chip(getString(R.string.macro_add_step)) {
+                pickMacroStep { picked ->
+                    steps.add(picked)
+                    render(true)
+                }
+            }
+        )
+        row.addView(
+            chip(getString(R.string.macro_undo_step)) {
+                if (steps.isNotEmpty()) {
+                    steps.removeAt(steps.size - 1)
+                    render(true)
+                }
+            }
+        )
+        row.addView(
+            chip(getString(R.string.macro_clear_steps)) {
+                steps.clear()
+                render(true)
+            }
+        )
+
+        root.addView(tvSteps)
+        root.addView(row)
+        root.addView(
+            TextView(themeCtx).apply {
+                text = getString(R.string.macro_raw_title)
+                textSize = 11f
+                setTextColor(0x99000000.toInt())
+                setPadding(0, dp(8), 0, dp(2))
+            }
+        )
+        root.addView(etRaw)
+        render(true)
+
+        val scroll = ScrollView(themeCtx).apply { addView(root) }
+        showDialog(
+            AlertDialog.Builder(themeCtx)
+                .setTitle(title)
+                .setView(scroll)
                 .setPositiveButton(R.string.action_save) { _, _ ->
-                    val text = et.text.toString().trim()
+                    val text = etRaw.text.toString().trim()
                     if (text.isNotEmpty() && MacroParser.parse(text).isEmpty()) {
                         toast(getString(R.string.toast_macro_invalid))
                         return@setPositiveButton
                     }
-                    key.macro = text
-                    KeyStore.saveKeys(context, keys)
-                    toast(getString(if (text.isEmpty()) R.string.toast_macro_disabled else R.string.toast_macro_saved))
+                    onSave(text)
                 }
                 .setNegativeButton(R.string.action_cancel, null)
         )
-        bindMode = 0
-        refreshBarLabels()
     }
+
+    /** 第一步选一组，第二步在这一组里勾「同时按下」的几个键 */
+    private fun pickMacroStep(onPicked: (List<Int>) -> Unit) {
+        val groups = macroGroups()
+        val d = AlertDialog.Builder(themeCtx)
+            .setTitle(R.string.macro_pick_group)
+            .setItems(groups.map { it.first }.toTypedArray()) { _, i ->
+                pickMacroKeys(groups[i].second, onPicked)
+            }
+            .setNegativeButton(R.string.action_cancel, null)
+            .create()
+        d.window?.setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY)
+        d.show()
+    }
+
+    private fun pickMacroKeys(codes: List<Int>, onPicked: (List<Int>) -> Unit) {
+        if (codes.isEmpty()) return
+        val labels = codes.map { KeyCatalog.labelOf(themeCtx, it) }.toTypedArray()
+        val checked = BooleanArray(codes.size)
+        val d = AlertDialog.Builder(themeCtx)
+            .setTitle(R.string.macro_pick_keys)
+            .setMultiChoiceItems(labels, checked) { _, which, isChecked -> checked[which] = isChecked }
+            .setPositiveButton(R.string.action_ok) { _, _ ->
+                val picked = codes.filterIndexed { i, _ -> checked[i] }
+                if (picked.isEmpty()) toast(getString(R.string.macro_step_empty))
+                else onPicked(picked.distinct())
+            }
+            .setNegativeButton(R.string.action_cancel, null)
+            .create()
+        d.window?.setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY)
+        d.show()
+    }
+
+    /** 图形化选键用的分组：按游戏里最常按的顺序排，找键不用翻长列表 */
+    private fun macroGroups(): List<Pair<String, List<Int>>> = listOf(
+        getString(R.string.macro_group_common) to listOf(
+            KeyEvent.KEYCODE_SPACE, KeyEvent.KEYCODE_ENTER,
+            KeyEvent.KEYCODE_SHIFT_LEFT, KeyEvent.KEYCODE_CTRL_LEFT, KeyEvent.KEYCODE_ALT_LEFT,
+            KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_TAB, KeyEvent.KEYCODE_DEL,
+            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN,
+            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT
+        ),
+        getString(R.string.macro_group_letters) to ('A'..'Z').map { KeyEvent.KEYCODE_A + (it - 'A') },
+        getString(R.string.macro_group_digits) to (0..9).map { KeyEvent.KEYCODE_0 + it },
+        getString(R.string.macro_group_fkeys) to (0..11).map { KeyEvent.KEYCODE_F1 + it },
+        getString(R.string.macro_group_symbols) to listOf(
+            KeyEvent.KEYCODE_MINUS, KeyEvent.KEYCODE_EQUALS,
+            KeyEvent.KEYCODE_LEFT_BRACKET, KeyEvent.KEYCODE_RIGHT_BRACKET,
+            KeyEvent.KEYCODE_SEMICOLON, KeyEvent.KEYCODE_APOSTROPHE,
+            KeyEvent.KEYCODE_COMMA, KeyEvent.KEYCODE_PERIOD,
+            KeyEvent.KEYCODE_SLASH, KeyEvent.KEYCODE_BACKSLASH, KeyEvent.KEYCODE_GRAVE
+        ),
+        getString(R.string.macro_group_numpad) to (
+            (KeyEvent.KEYCODE_NUMPAD_0..KeyEvent.KEYCODE_NUMPAD_9).toList() + listOf(
+                KeyEvent.KEYCODE_NUMPAD_ADD, KeyEvent.KEYCODE_NUMPAD_SUBTRACT,
+                KeyEvent.KEYCODE_NUMPAD_MULTIPLY, KeyEvent.KEYCODE_NUMPAD_DIVIDE,
+                KeyEvent.KEYCODE_NUMPAD_DOT, KeyEvent.KEYCODE_NUMPAD_ENTER
+            )
+            ),
+        getString(R.string.macro_group_other) to listOf(
+            KeyEvent.KEYCODE_INSERT, KeyEvent.KEYCODE_FORWARD_DEL,
+            KeyEvent.KEYCODE_MOVE_HOME, KeyEvent.KEYCODE_MOVE_END,
+            KeyEvent.KEYCODE_PAGE_UP, KeyEvent.KEYCODE_PAGE_DOWN,
+            KeyEvent.KEYCODE_CAPS_LOCK, KeyEvent.KEYCODE_META_LEFT,
+            KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_MENU
+        )
+    )
+
+    /** 键值 → 宏文本里的记号（用目录里的原始标签，宏解析认这个） */
+    private fun macroToken(code: Int): String =
+        KeyCatalog.all.firstOrNull { it.type == KeyType.KEY && it.keyCode == code }?.label
+            ?: code.toString()
 
     /** 收起工具条，只留一个可点的悬浮球 */
     private fun collapseToolbar() {
@@ -3734,6 +3948,273 @@ class KeypadOverlay(private val context: Context) {
         }
     }
 
+    // ==================== 打字板（浮层里直接打字） ====================
+
+    /**
+     * 浮层里的打字板：用自己的键位凑一句 ASCII，点「发送」才一次性逐字注入。
+     * 不走系统输入法 —— 所以「拦截系统键盘」开着也能用；窗口不可获焦，不跟目标抢焦点。
+     */
+    private var typePadView: LinearLayout? = null
+    private var typePadParams: WindowManager.LayoutParams? = null
+    private var typePadText: TextView? = null
+    private var typePadRows: LinearLayout? = null
+    private val typePadBuf = StringBuilder()
+    private var typePadShift = false
+    private var typePadSym = false
+    private var typePadDownRawX = 0f
+    private var typePadDownRawY = 0f
+    private var typePadStartX = 0
+    private var typePadStartY = 0
+
+    private fun toggleTypePad() {
+        if (typePadView != null) {
+            removeTypePad()
+            toast(getString(R.string.toast_typepad_off))
+        } else {
+            buildTypePad()
+            toast(getString(R.string.toast_typepad_on))
+        }
+        refreshBarLabels()
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    private fun buildTypePad() {
+        removeTypePad()
+        val padW = min(screenW - dp(10), dp(360))
+        val panel = LinearLayout(themeCtx).apply {
+            orientation = LinearLayout.VERTICAL
+            background = rounded(0xF2101418.toInt(), 18, 0x66FFFFFF)
+            setPadding(dp(6), dp(5), dp(6), dp(6))
+            elevation = dp(8).toFloat()
+        }
+
+        val head = LinearLayout(themeCtx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val title = TextView(themeCtx).apply {
+            text = getString(R.string.typepad_title)
+            textSize = 11f
+            setTextColor(0xCCFFFFFF.toInt())
+            setPadding(dp(4), 0, dp(4), 0)
+        }
+        head.addView(
+            title,
+            LinearLayout.LayoutParams(0, dp(26), 1f)
+        )
+        head.addView(
+            typePadChip(getString(R.string.typepad_clear)) {
+                typePadBuf.setLength(0)
+                renderTypePad()
+            },
+            LinearLayout.LayoutParams(dp(52), dp(26))
+        )
+        head.addView(
+            typePadChip("×") { removeTypePad(); refreshBarLabels() },
+            LinearLayout.LayoutParams(dp(30), dp(26)).apply { marginStart = dp(4) }
+        )
+        panel.addView(
+            head,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        )
+
+        val display = TextView(themeCtx).apply {
+            textSize = 13f
+            typeface = android.graphics.Typeface.MONOSPACE
+            background = rounded(0xCC000000.toInt(), 10, 0x33FFFFFF)
+            setPadding(dp(8), dp(6), dp(8), dp(6))
+            minLines = 2
+            maxLines = 4
+            gravity = Gravity.BOTTOM or Gravity.START
+            ellipsize = android.text.TextUtils.TruncateAt.START
+        }
+        panel.addView(
+            display,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(56)
+            ).apply { topMargin = dp(5) }
+        )
+        typePadText = display
+
+        val rows = LinearLayout(themeCtx).apply { orientation = LinearLayout.VERTICAL }
+        panel.addView(
+            rows,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(5) }
+        )
+        typePadRows = rows
+        renderTypePad()
+
+        val p = windowParams().apply {
+            flags = flags or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
+            width = padW
+            x = (screenW - padW) / 2
+            y = screenH - dp(320)
+        }
+        // 只拖标题条：底下的键要留给点按
+        head.setOnTouchListener { _, ev ->
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    typePadDownRawX = ev.rawX
+                    typePadDownRawY = ev.rawY
+                    typePadStartX = p.x
+                    typePadStartY = p.y
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    p.x = typePadStartX + (ev.rawX - typePadDownRawX).roundToInt()
+                    p.y = typePadStartY + (ev.rawY - typePadDownRawY).roundToInt()
+                    typePadView?.let { runCatching { wm.updateViewLayout(it, p) } }
+                    true
+                }
+                else -> false
+            }
+        }
+        panel.alpha = keyAlpha
+        runCatching { wm.addView(panel, p) }
+        typePadView = panel
+        typePadParams = p
+    }
+
+    private fun typePadChip(label: String, onClick: () -> Unit): TextView =
+        TextView(themeCtx).apply {
+            text = label
+            textSize = 11f
+            gravity = Gravity.CENTER
+            setTextColor(0xE8FFFFFF.toInt())
+            background = rounded(0x33FFFFFF, 8, 0x55FFFFFF)
+            setOnClickListener { onClick() }
+        }
+
+    /** 重画键位并刷新上面的那行字：空的时候显示提示，非空时末尾带个光标 */
+    private fun renderTypePad() {
+        typePadText?.let { tv ->
+            if (typePadBuf.isEmpty()) {
+                tv.text = getString(R.string.typepad_hint)
+                tv.setTextColor(0x66FFFFFF)
+            } else {
+                tv.text = typePadBuf.toString() + "▏"
+                tv.setTextColor(Color.WHITE)
+            }
+        }
+        val rows = typePadRows ?: return
+        rows.removeAllViews()
+        val spec: List<List<String>> = if (!typePadSym) listOf(
+            listOf("123", "q", "w", "e", "r", "t", "y", "u", "i", "o", "p"),
+            listOf("a", "s", "d", "f", "g", "h", "j", "k", "l"),
+            listOf("⇧", "z", "x", "c", "v", "b", "n", "m", "⌫"),
+            listOf("空格", "发送")
+        ) else listOf(
+            listOf("ABC", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0"),
+            listOf("-", "=", "[", "]", "\\", ";", "'", ",", ".", "/"),
+            listOf("!", "@", "#", "$", "%", "^", "&", "*", "(", ")"),
+            listOf("_", "+", "{", "}", "|", ":", "\"", "<", ">", "?"),
+            listOf("空格", "⌫", "发送")
+        )
+        spec.forEach { labels ->
+            val row = LinearLayout(themeCtx).apply { orientation = LinearLayout.HORIZONTAL }
+            labels.forEach { label ->
+                val wide = label == "空格"
+                val tv = TextView(themeCtx).apply {
+                    text = label
+                    textSize = 12f
+                    gravity = Gravity.CENTER
+                    setTextColor(Color.WHITE)
+                    background = if (label == "发送") rounded(0xE63D7BFF.toInt(), 8, 0x99FFFFFF.toInt())
+                    else if (label.length > 1) rounded(0xE62C3038.toInt(), 8, 0x55FFFFFF.toInt())
+                    else rounded(0xCC181818.toInt(), 8, 0x40FFFFFF.toInt())
+                    isClickable = true
+                    setOnClickListener { typePadKey(label) }
+                }
+                val weight = if (wide) 4f else 1f
+                row.addView(
+                    tv,
+                    LinearLayout.LayoutParams(0, dp(32), weight).apply {
+                        marginStart = dp(1)
+                        marginEnd = dp(1)
+                    }
+                )
+            }
+            rows.addView(
+                row,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = dp(3) }
+            )
+        }
+    }
+
+    private fun typePadKey(label: String) {
+        when (label) {
+            "⇧" -> {
+                typePadShift = !typePadShift
+                renderTypePad()
+                return
+            }
+            "123", "ABC" -> {
+                typePadSym = !typePadSym
+                typePadShift = false
+                renderTypePad()
+                return
+            }
+            "⌫" -> {
+                if (typePadBuf.isNotEmpty()) typePadBuf.deleteCharAt(typePadBuf.length - 1)
+                renderTypePad()
+                return
+            }
+            "空格" -> {
+                typePadBuf.append(' ')
+                renderTypePad()
+                return
+            }
+            "发送" -> {
+                sendTypePad()
+                return
+            }
+        }
+        // 字母层里 ⇧ 只管一个字：按一下就回到小写，跟手机键盘一样
+        typePadBuf.append(if (typePadShift) label else label.lowercase())
+        if (typePadShift && !typePadSym) typePadShift = false
+        renderTypePad()
+    }
+
+    private fun sendTypePad() {
+        val text = typePadBuf.toString()
+        if (text.isEmpty()) {
+            toast(getString(R.string.typepad_empty))
+            return
+        }
+        typePadBuf.setLength(0)
+        renderTypePad()
+        worker.execute {
+            val (sent, skipped) = ShizukuInjector.typeText(text)
+            ui.post {
+                toast(
+                    if (skipped > 0) getString(R.string.toast_type_sent_skipped, sent, skipped)
+                    else getString(R.string.toast_type_sent, sent)
+                )
+            }
+        }
+    }
+
+    private fun removeTypePad() {
+        typePadBuf.setLength(0)
+        typePadShift = false
+        typePadSym = false
+        typePadView?.let { runCatching { wm.removeViewImmediate(it) } }
+        typePadView = null
+        typePadParams = null
+        typePadText = null
+        typePadRows = null
+    }
+
     // ==================== 虚拟鼠标（光标） ====================
 
     /** 开关虚拟鼠标：打开时出现箭头光标，全屏任意位置拖动；关闭时光标消失、鼠标按键失效 */
@@ -4501,6 +4982,12 @@ class KeypadOverlay(private val context: Context) {
             panelParams?.let { pp ->
                 runCatching { wm.removeViewImmediate(v) }
                 runCatching { wm.addView(v, pp) }
+            }
+        }
+        typePadView?.let { v ->
+            typePadParams?.let { tp ->
+                runCatching { wm.removeViewImmediate(v) }
+                runCatching { wm.addView(v, tp) }
             }
         }
         cursorView?.let { v ->

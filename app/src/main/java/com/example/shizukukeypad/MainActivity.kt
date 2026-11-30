@@ -124,6 +124,7 @@ class MainActivity : Activity() {
         setupBlockImeSwitch()
         setupPresetButtons()
         setupTypeText()
+        setupAccordion()
 
         requestNotificationPermission()
         if (!OverlayService.overlayShowing) ImeGuard.recoverIfNeeded(this)
@@ -331,9 +332,11 @@ class MainActivity : Activity() {
             KeyStore.saveMouseOutput(this@MainActivity, mode)
             // 直通不做放大，滑条跟着置灰
             findViewById<Slider>(R.id.seekMouseGain).isEnabled = mode != 0
+            applyTouchGainVisible(mode)
             OverlayService.current?.setMouseOutput(mode)
         }
         findViewById<Slider>(R.id.seekMouseGain).isEnabled = saved != 0
+        applyTouchGainVisible(saved)
     }
 
     /** 云游戏鼠标：坐标直通 + 左键长按按住。开着时灵敏度滑条不再起作用 */
@@ -421,6 +424,43 @@ class MainActivity : Activity() {
             }
             OverlayService.current?.typeText(text)
             toast(getString(R.string.toast_type_sent, text.trimEnd().length))
+        }
+    }
+
+    /** 触摸灵敏度只对「触摸板」那一档有意义，别的档位直接收起来，省得看着乱 */
+    private fun applyTouchGainVisible(mode: Int) {
+        val visible = if (mode == 2) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.tvTouchGain)?.visibility = visible
+        findViewById<View>(R.id.seekTouchGain)?.visibility = visible
+    }
+
+    /**
+     * 主页卡片折叠：点标题收放，「功能太杂」的问题就靠这个解决。
+     * 展开状态存在本地，下次进来还是上次的样子。
+     */
+    private fun setupAccordion() {
+        val list = findViewById<android.widget.LinearLayout>(R.id.sectionList) ?: return
+        val prefs = getSharedPreferences("keypad", MODE_PRIVATE)
+        for (i in 0 until list.childCount) {
+            val card = list.getChildAt(i) as? com.google.android.material.card.MaterialCardView ?: continue
+            if (card.id == R.id.btnHelp) continue
+            val inner = card.getChildAt(0) as? android.widget.LinearLayout ?: continue
+            val title = inner.getChildAt(0) as? TextView ?: continue
+            val base = title.text.toString()
+            val key = "sec_open_$i"
+            var open = prefs.getBoolean(key, i <= 1)
+            fun apply(openNow: Boolean) {
+                for (j in 1 until inner.childCount) {
+                    inner.getChildAt(j).visibility = if (openNow) View.VISIBLE else View.GONE
+                }
+                title.text = base + if (openNow) "   ▾" else "   ▸"
+            }
+            apply(open)
+            title.setOnClickListener {
+                open = !open
+                prefs.edit().putBoolean(key, open).apply()
+                apply(open)
+            }
         }
     }
 
