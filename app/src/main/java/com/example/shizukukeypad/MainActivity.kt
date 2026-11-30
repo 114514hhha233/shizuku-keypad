@@ -123,7 +123,6 @@ class MainActivity : Activity() {
         setupMouseOutput()
         setupBlockImeSwitch()
         setupPresetButtons()
-        setupTypeText()
         setupAccordion()
 
         requestNotificationPermission()
@@ -410,23 +409,6 @@ class MainActivity : Activity() {
 
     // ==================== 配置预设 ====================
 
-    private fun setupTypeText() {
-        val et = findViewById<android.widget.EditText>(R.id.etTypeText) ?: return
-        findViewById<View>(R.id.btnTypeText)?.setOnClickListener {
-            val text = et.text?.toString().orEmpty()
-            if (text.isBlank()) {
-                toast(getString(R.string.toast_type_empty))
-                return@setOnClickListener
-            }
-            if (!OverlayService.overlayShowing) {
-                toast(getString(R.string.toast_type_need_overlay))
-                return@setOnClickListener
-            }
-            OverlayService.current?.typeText(text)
-            toast(getString(R.string.toast_type_sent, text.trimEnd().length))
-        }
-    }
-
     /** 触摸灵敏度只对「触摸板」那一档有意义，别的档位直接收起来，省得看着乱 */
     private fun applyTouchGainVisible(mode: Int) {
         val visible = if (mode == 2) View.VISIBLE else View.GONE
@@ -447,7 +429,7 @@ class MainActivity : Activity() {
             val inner = card.getChildAt(0) as? android.widget.LinearLayout ?: continue
             val title = inner.getChildAt(0) as? TextView ?: continue
             val base = title.text.toString()
-            val key = "sec_open_$i"
+            val key = "sec_open_" + base.hashCode()
             var open = prefs.getBoolean(key, i <= 1)
             fun apply(openNow: Boolean) {
                 for (j in 1 until inner.childCount) {
