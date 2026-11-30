@@ -123,6 +123,7 @@ class MainActivity : Activity() {
         setupMouseOutput()
         setupBlockImeSwitch()
         setupPresetButtons()
+        setupTypeText()
 
         requestNotificationPermission()
         if (!OverlayService.overlayShowing) ImeGuard.recoverIfNeeded(this)
@@ -139,6 +140,8 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        // 用户是「关掉应用」而不是「切后台」时，立刻把系统键盘还回去
+        if (isFinishing) runCatching { ImeGuard.exit(this) }
         Shizuku.removeBinderReceivedListener(binderReceived)
         Shizuku.removeBinderDeadListener(binderDead)
         Shizuku.removeRequestPermissionResultListener(permissionResult)
@@ -403,6 +406,23 @@ class MainActivity : Activity() {
     }
 
     // ==================== 配置预设 ====================
+
+    private fun setupTypeText() {
+        val et = findViewById<android.widget.EditText>(R.id.etTypeText) ?: return
+        findViewById<View>(R.id.btnTypeText)?.setOnClickListener {
+            val text = et.text?.toString().orEmpty()
+            if (text.isBlank()) {
+                toast(getString(R.string.toast_type_empty))
+                return@setOnClickListener
+            }
+            if (!OverlayService.overlayShowing) {
+                toast(getString(R.string.toast_type_need_overlay))
+                return@setOnClickListener
+            }
+            OverlayService.current?.typeText(text)
+            toast(getString(R.string.toast_type_sent, text.trimEnd().length))
+        }
+    }
 
     private fun setupPresetButtons() {
         findViewById<Button>(R.id.btnPresetSave).setOnClickListener { savePresetDialog() }

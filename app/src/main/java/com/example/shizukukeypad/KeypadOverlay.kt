@@ -503,6 +503,21 @@ class KeypadOverlay(private val context: Context) {
         panelView?.alpha = keyAlpha
     }
 
+    /** 逐字打字：主页把文本递过来，注入放到工作线程，别卡 UI */
+    fun typeText(text: String) {
+        val t = text.trimEnd()
+        if (t.isEmpty()) return
+        worker.execute {
+            val (sent, skipped) = ShizukuInjector.typeText(t)
+            ui.post {
+                toast(
+                    if (skipped > 0) getString(R.string.toast_type_sent_skipped, sent, skipped)
+                    else getString(R.string.toast_type_sent, sent)
+                )
+            }
+        }
+    }
+
     /** 鼠标灵敏度，50..250（百分比） */
     fun setMouseGain(percent: Int) {
         mouseGain = percent.coerceIn(50, 250) / 100f

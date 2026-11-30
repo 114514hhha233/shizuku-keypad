@@ -89,6 +89,8 @@ class OverlayService : Service() {
     }
 
     override fun onDestroy() {
+        // 关掉应用就把系统键盘还回去：拦截只应该在浮层活着的时候生效
+        runCatching { ImeGuard.exit(this) }
         overlay.hide()
         current = null
         overlayShowing = false

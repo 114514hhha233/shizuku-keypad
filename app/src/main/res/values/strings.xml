@@ -44,6 +44,14 @@
     <string name="mouse_output_relative">Relative (default) - normal apps, desktop</string>
     <string name="mouse_output_direct">Direct - cursor follows your finger, drag anywhere</string>
     <string name="mouse_output_touch">Touchpad - Android PC emulators with their own cursor</string>
+    <string name="section_type">Type text</string>
+    <string name="section_type_desc">Types character by character into whatever has focus - works even when the game does not support paste. Letters, digits and English punctuation only.</string>
+    <string name="section_type_hint">Text to type</string>
+    <string name="btn_type_send">Type it into the focused field</string>
+    <string name="toast_type_need_overlay">Turn the virtual keys on first</string>
+    <string name="toast_type_empty">Nothing to type</string>
+    <string name="toast_type_sent">Typing %1$d characters</string>
+    <string name="toast_type_sent_skipped">Typed %1$d characters, skipped %2$d unsupported</string>
     <string name="mouse_output_native">Native touchpad - let the emulator move its own cursor; we only send buttons</string>
     <string name="touch_gain_label_default">Touch-mode sensitivity (emulator): 100%</string>
     <string name="block_ime">Block system IME</string>
