@@ -29,6 +29,19 @@
             app:iconPadding="0dp"
             app:iconSize="22dp"
             app:iconTint="?attr/colorOnSurfaceVariant" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnMenu"
+            style="@style/Widget.Material3.Button.IconButton"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_gravity="end|center_vertical"
+            android:contentDescription="@string/menu_title"
+            android:text="⋮"
+            android:textSize="20sp"
+            android:textColor="?attr/colorOnSurfaceVariant"
+            app:iconGravity="textStart"
+            app:iconPadding="0dp" />
     </com.google.android.material.appbar.MaterialToolbar>
 
     <androidx.core.widget.NestedScrollView
@@ -50,24 +63,21 @@
 
             <!-- ① 状态：Shizuku / 悬浮窗权限 -->
             <com.google.android.material.card.MaterialCardView
-                style="@style/Widget.Material3.CardView.Elevated"
+                style="@style/Widget.Hjm.Card"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
-                app:cardCornerRadius="24dp"
-                app:cardElevation="1dp">
+                android:layout_height="wrap_content">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:padding="20dp">
+                    android:padding="18dp">
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/section_status"
-                        android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
+                        android:textAppearance="@style/TextAppearance.Hjm.SectionTitle"
                         android:textColor="?attr/colorOnSurface" />
 
                     <LinearLayout
@@ -89,7 +99,7 @@
                             android:layout_marginStart="12dp"
                             android:layout_weight="1"
                             android:text="@string/label_shizuku_service"
-                            android:textAppearance="@style/TextAppearance.Material3.BodyLarge"
+                            android:textAppearance="@style/TextAppearance.Hjm.ItemTitle"
                             android:textColor="?attr/colorOnSurface" />
 
                         <TextView
@@ -97,7 +107,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="@string/state_checking"
-                            android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
+                            android:textAppearance="@style/TextAppearance.Hjm.Value"
                             android:textColor="?attr/colorOnSurfaceVariant" />
                     </LinearLayout>
 
@@ -120,7 +130,7 @@
                             android:layout_marginStart="12dp"
                             android:layout_weight="1"
                             android:text="@string/label_overlay_permission"
-                            android:textAppearance="@style/TextAppearance.Material3.BodyLarge"
+                            android:textAppearance="@style/TextAppearance.Hjm.ItemTitle"
                             android:textColor="?attr/colorOnSurface" />
 
                         <TextView
@@ -128,7 +138,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="@string/state_checking"
-                            android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
+                            android:textAppearance="@style/TextAppearance.Hjm.Value"
                             android:textColor="?attr/colorOnSurfaceVariant" />
                     </LinearLayout>
 
@@ -170,30 +180,27 @@
                 android:layout_marginTop="2dp"
                 android:layout_marginStart="6dp"
                 android:text="@string/section_group_inject_desc"
-                android:textAppearance="@style/TextAppearance.Material3.BodySmall"
+                android:textAppearance="@style/TextAppearance.Hjm.Caption"
                 android:textColor="?attr/colorOnSurfaceVariant" />
 
             <!-- ② 鼠标：输出方式 + 两档灵敏度 -->
             <com.google.android.material.card.MaterialCardView
-                style="@style/Widget.Material3.CardView.Elevated"
+                style="@style/Widget.Hjm.Card"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
-                app:cardCornerRadius="24dp"
-                app:cardElevation="1dp">
+                android:layout_marginTop="12dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:padding="20dp">
+                    android:padding="18dp">
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/section_mouse"
-                        android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
+                        android:textAppearance="@style/TextAppearance.Hjm.SectionTitle"
                         android:textColor="?attr/colorOnSurface" />
 
                     <TextView
@@ -201,8 +208,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
                         android:text="@string/mouse_output_desc"
-                        android:textAppearance="@style/TextAppearance.Material3.BodySmall"
-                        android:textColor="?attr/colorOnSurfaceVariant" />
+                        android:textAppearance="@style/TextAppearance.Hjm.Caption" />
 
                     <RadioGroup
                         android:id="@+id/radioMouseOutput"
@@ -233,7 +239,7 @@
                         android:paddingTop="6dp"
                         android:paddingBottom="6dp"
                         android:text="@string/mouse_guide_entry"
-                        android:textAppearance="@style/TextAppearance.Material3.BodySmall"
+                        android:textAppearance="@style/TextAppearance.Hjm.Caption"
                         android:textColor="?attr/colorPrimary" />
 
                     <TextView
@@ -242,7 +248,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
                         android:text="@string/mouse_gain_label_default"
-                        android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
+                        android:textAppearance="@style/TextAppearance.Hjm.Value"
                         android:textColor="?attr/colorOnSurfaceVariant" />
 
                     <com.google.android.material.slider.Slider
@@ -261,7 +267,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="6dp"
                         android:text="@string/touch_gain_label_default"
-                        android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
+                        android:textAppearance="@style/TextAppearance.Hjm.Value"
                         android:textColor="?attr/colorOnSurfaceVariant" />
 
                     <com.google.android.material.slider.Slider
@@ -279,25 +285,22 @@
 
             <!-- ③ 浮层与按键 -->
             <com.google.android.material.card.MaterialCardView
-                style="@style/Widget.Material3.CardView.Elevated"
+                style="@style/Widget.Hjm.Card"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
-                app:cardCornerRadius="24dp"
-                app:cardElevation="1dp">
+                android:layout_marginTop="12dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:padding="20dp">
+                    android:padding="18dp">
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/section_control"
-                        android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
+                        android:textAppearance="@style/TextAppearance.Hjm.SectionTitle"
                         android:textColor="?attr/colorOnSurface" />
 
                     <LinearLayout
@@ -317,7 +320,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:text="@string/switch_show_overlay"
-                                android:textAppearance="@style/TextAppearance.Material3.BodyLarge"
+                                android:textAppearance="@style/TextAppearance.Hjm.ItemTitle"
                                 android:textColor="?attr/colorOnSurface" />
 
                             <TextView
@@ -326,7 +329,7 @@
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="2dp"
                                 android:text="@string/keys_count_default"
-                                android:textAppearance="@style/TextAppearance.Material3.BodySmall"
+                                android:textAppearance="@style/TextAppearance.Hjm.Caption"
                                 android:textColor="?attr/colorOnSurfaceVariant" />
                         </LinearLayout>
 
@@ -374,30 +377,27 @@
                 android:layout_marginStart="6dp"
                 android:text="@string/section_group_map_desc"
                 android:visibility="gone"
-                android:textAppearance="@style/TextAppearance.Material3.BodySmall"
+                android:textAppearance="@style/TextAppearance.Hjm.Caption"
                 android:textColor="?attr/colorOnSurfaceVariant" />
 
             <com.google.android.material.card.MaterialCardView
-                style="@style/Widget.Material3.CardView.Elevated"
+                style="@style/Widget.Hjm.Card"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
-                app:cardCornerRadius="24dp"
-                app:cardElevation="1dp"
+                android:layout_marginTop="12dp"
                 android:visibility="gone">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:padding="20dp">
+                    android:padding="18dp">
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/home_map_title"
-                        android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
+                        android:textAppearance="@style/TextAppearance.Hjm.SectionTitle"
                         android:textColor="?attr/colorOnSurface" />
 
                     <TextView
@@ -405,8 +405,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
                         android:text="@string/home_map_desc"
-                        android:textAppearance="@style/TextAppearance.Material3.BodySmall"
-                        android:textColor="?attr/colorOnSurfaceVariant" />
+                        android:textAppearance="@style/TextAppearance.Hjm.Caption" />
 
                     <TextView
                         android:id="@+id/tvMapRepeat"
@@ -414,7 +413,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="12dp"
                         android:text="@string/home_map_repeat"
-                        android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
+                        android:textAppearance="@style/TextAppearance.Hjm.Value"
                         android:textColor="?attr/colorOnSurfaceVariant" />
 
                     <com.google.android.material.slider.Slider
@@ -433,7 +432,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="6dp"
                         android:text="@string/home_map_hold"
-                        android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
+                        android:textAppearance="@style/TextAppearance.Hjm.Value"
                         android:textColor="?attr/colorOnSurfaceVariant" />
 
                     <com.google.android.material.slider.Slider
@@ -452,7 +451,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="6dp"
                         android:text="@string/home_map_sweep"
-                        android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
+                        android:textAppearance="@style/TextAppearance.Hjm.Value"
                         android:textColor="?attr/colorOnSurfaceVariant" />
 
                     <com.google.android.material.slider.Slider
@@ -470,8 +469,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
                         android:text="@string/home_map_tip"
-                        android:textAppearance="@style/TextAppearance.Material3.BodySmall"
-                        android:textColor="?attr/colorOnSurfaceVariant" />
+                        android:textAppearance="@style/TextAppearance.Hjm.Caption" />
 
                     <TextView
                         android:id="@+id/tvMapAdd"
@@ -479,32 +477,29 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="6dp"
                         android:text="@string/home_map_add"
-                        android:textAppearance="@style/TextAppearance.Material3.BodySmall"
+                        android:textAppearance="@style/TextAppearance.Hjm.Caption"
                         android:textColor="?attr/colorPrimary" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
 <!-- ④ 键盘与输入法 -->
             <com.google.android.material.card.MaterialCardView
-                style="@style/Widget.Material3.CardView.Elevated"
+                style="@style/Widget.Hjm.Card"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
-                app:cardCornerRadius="24dp"
-                app:cardElevation="1dp">
+                android:layout_marginTop="12dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:padding="20dp">
+                    android:padding="18dp">
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/section_input"
-                        android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
+                        android:textAppearance="@style/TextAppearance.Hjm.SectionTitle"
                         android:textColor="?attr/colorOnSurface" />
 
                     <LinearLayout
@@ -524,7 +519,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:text="@string/block_ime"
-                                android:textAppearance="@style/TextAppearance.Material3.BodyLarge"
+                                android:textAppearance="@style/TextAppearance.Hjm.ItemTitle"
                                 android:textColor="?attr/colorOnSurface" />
 
                             <TextView
@@ -532,7 +527,7 @@
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="2dp"
                                 android:text="@string/block_ime_desc"
-                                android:textAppearance="@style/TextAppearance.Material3.BodySmall"
+                                android:textAppearance="@style/TextAppearance.Hjm.Caption"
                                 android:textColor="?attr/colorOnSurfaceVariant" />
                         </LinearLayout>
 
@@ -547,25 +542,22 @@
 
             <!-- ⑤ 外观 -->
             <com.google.android.material.card.MaterialCardView
-                style="@style/Widget.Material3.CardView.Elevated"
+                style="@style/Widget.Hjm.Card"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
-                app:cardCornerRadius="24dp"
-                app:cardElevation="1dp">
+                android:layout_marginTop="12dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:padding="20dp">
+                    android:padding="18dp">
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/section_appearance"
-                        android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
+                        android:textAppearance="@style/TextAppearance.Hjm.SectionTitle"
                         android:textColor="?attr/colorOnSurface" />
 
                     <TextView
@@ -574,7 +566,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="12dp"
                         android:text="@string/alpha_label_default"
-                        android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
+                        android:textAppearance="@style/TextAppearance.Hjm.Value"
                         android:textColor="?attr/colorOnSurfaceVariant" />
 
                     <com.google.android.material.slider.Slider
@@ -591,25 +583,22 @@
 
             <!-- ⑥ 预设与档案 -->
             <com.google.android.material.card.MaterialCardView
-                style="@style/Widget.Material3.CardView.Elevated"
+                style="@style/Widget.Hjm.Card"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
-                app:cardCornerRadius="24dp"
-                app:cardElevation="1dp">
+                android:layout_marginTop="12dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:padding="20dp">
+                    android:padding="18dp">
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/section_presets"
-                        android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
+                        android:textAppearance="@style/TextAppearance.Hjm.SectionTitle"
                         android:textColor="?attr/colorOnSurface" />
 
                     <TextView
@@ -617,8 +606,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="6dp"
                         android:text="@string/presets_desc"
-                        android:textAppearance="@style/TextAppearance.Material3.BodySmall"
-                        android:textColor="?attr/colorOnSurfaceVariant" />
+                        android:textAppearance="@style/TextAppearance.Hjm.Caption" />
 
                     <LinearLayout
                         android:layout_width="match_parent"
@@ -688,7 +676,7 @@
                     android:layout_height="wrap_content"
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
-                    android:padding="20dp">
+                    android:padding="18dp">
 
                     <LinearLayout
                         android:layout_width="0dp"
@@ -700,7 +688,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="@string/help_entry_title"
-                            android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
+                            android:textAppearance="@style/TextAppearance.Hjm.SectionTitle"
                             android:textColor="?attr/colorOnSurface" />
 
                         <TextView
@@ -708,7 +696,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
                             android:text="@string/help_entry_desc"
-                            android:textAppearance="@style/TextAppearance.Material3.BodySmall"
+                            android:textAppearance="@style/TextAppearance.Hjm.Caption"
                             android:textColor="?attr/colorOnSurfaceVariant" />
                     </LinearLayout>
 

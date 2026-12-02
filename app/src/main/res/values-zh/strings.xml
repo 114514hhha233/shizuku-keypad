@@ -418,4 +418,24 @@
     <string name="dialog_deadzone_hint">例如 15</string>
     <string name="add_key_batch">批量添加按键（多选）</string>
     <string name="toast_batch_keys_added">已添加 %1$d 个按键</string>
+    <string name="key_combo">按住+滑动</string>
+    <string name="dialog_combo_hold_label">按住哪个键</string>
+    <string name="dialog_combo_mode_label">滑动方式</string>
+    <string name="dialog_combo_mode_follow">跟手拖动（在键上拖）</string>
+    <string name="dialog_combo_mode_fixed">固定滑动（按下走一次）</string>
+    <string name="dialog_combo_gain_label">拖动灵敏度（百分比）</string>
+    <string name="dialog_combo_gain_hint">例如 100</string>
+    <string name="dialog_combo_dx_label">横向位移（屏宽百分比，负 = 往左）</string>
+    <string name="dialog_combo_dx_hint">例如 30</string>
+    <string name="dialog_combo_dy_label">纵向位移（屏高百分比，负 = 往上）</string>
+    <string name="dialog_combo_dy_hint">例如 0</string>
+    <string name="dialog_combo_ms_label">时长（毫秒）</string>
+    <string name="dialog_combo_ms_hint">例如 200</string>
+    <string name="dialog_combo_tip">按下 = 按住键值 + 在输出点按住一根手指；在键上拖动就是滑屏。松手两者一起松开。</string>
+    <string name="menu_title">更多</string>
+    <string name="menu_help">帮助</string>
+    <string name="menu_docs">使用说明</string>
+    <string name="menu_about">关于</string>
+    <string name="menu_export">导出配置</string>
+    <string name="menu_import">导入配置</string>
 </resources>

@@ -417,4 +417,24 @@
     <string name="dialog_deadzone_hint">e.g. 15</string>
     <string name="add_key_batch">Several keys at once (pick multiple)</string>
     <string name="toast_batch_keys_added">Added %1$d keys</string>
+    <string name="key_combo">Hold + swipe</string>
+    <string name="dialog_combo_hold_label">Key to hold</string>
+    <string name="dialog_combo_mode_label">Swipe mode</string>
+    <string name="dialog_combo_mode_follow">Follow finger (drag on the key)</string>
+    <string name="dialog_combo_mode_fixed">Fixed swipe (one pass on press)</string>
+    <string name="dialog_combo_gain_label">Drag sensitivity (%)</string>
+    <string name="dialog_combo_gain_hint">e.g. 100</string>
+    <string name="dialog_combo_dx_label">Horizontal distance (% of width, negative = left)</string>
+    <string name="dialog_combo_dx_hint">e.g. 30</string>
+    <string name="dialog_combo_dy_label">Vertical distance (% of height, negative = up)</string>
+    <string name="dialog_combo_dy_hint">e.g. 0</string>
+    <string name="dialog_combo_ms_label">Duration (ms)</string>
+    <string name="dialog_combo_ms_hint">e.g. 200</string>
+    <string name="dialog_combo_tip">Press = hold the key and hold a finger on the output point; drag on the key to swipe. Release = both released.</string>
+    <string name="menu_title">More</string>
+    <string name="menu_help">Help</string>
+    <string name="menu_docs">Usage notes</string>
+    <string name="menu_about">About</string>
+    <string name="menu_export">Export config</string>
+    <string name="menu_import">Import config</string>
 </resources>

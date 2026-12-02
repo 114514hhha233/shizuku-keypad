@@ -1784,6 +1784,86 @@ class KeypadOverlay(private val context: Context) {
         mapSecond.remove(key.id)
     }
 
+    // ==================== 按住 + 滑动 ====================
+
+    /**
+     * 一个键同时干两件事：按住时注入键值（比如开镜/蹲/右键），
+     * 同时在输出点按住一根手指——手指在键上拖，就是滑屏（视角/划屏）。
+     * 松手时两样一起松开。
+     */
+    private val comboStates = HashMap<Long, JoyState>()
+    private val comboLock = Any()
+
+    private fun startCombo(key: KeyItem, screenX: Float, screenY: Float) {
+        val a = joyAnchor(key)
+        val st = JoyState()
+        st.anchorX = a.x
+        st.anchorY = a.y
+        val v = keyViews[key.id]
+        if (!screenX.isNaN() && !screenY.isNaN()) {
+            st.downX = screenX
+            st.downY = screenY
+        } else if (v != null) {
+            val loc = IntArray(2)
+            v.getLocationOnScreen(loc)
+            st.downX = loc[0] + v.width / 2f
+            st.downY = loc[1] + v.height / 2f
+        } else {
+            st.downX = a.x
+            st.downY = a.y
+        }
+        synchronized(comboLock) { comboStates[key.id] = st }
+        val ax = st.anchorX
+        val ay = st.anchorY
+        val code = key.keyCode
+        val fixed = key.comboMode == 1
+        val dx = key.sweepDx * screenW
+        val dy = key.sweepDy * screenH
+        val ms = key.sweepMs.coerceIn(40, 3000)
+        joyWorker.execute {
+            if (code > 0) ShizukuInjector.keyDown(code)
+            val id = ShizukuInjector.touchDown(ax, ay)
+            synchronized(st) { st.touchId = id }
+            if (!fixed) return@execute
+            // 固定滑动：按下即沿设定方向走一次，走到终点就停在那边（一直按着 = 一直按住终点）
+            val steps = max(6, ms / 12)
+            val gap = (ms / steps).coerceAtLeast(4)
+            for (i in 1..steps) {
+                if (synchronized(st) { st.touchId } < 0) return@execute
+                SystemClock.sleep(gap.toLong())
+                ShizukuInjector.touchMove(id, ax + dx * i / steps, ay + dy * i / steps)
+            }
+        }
+    }
+
+    /** 跟手拖动：手指位移 × 灵敏度，套在输出点上 */
+    private fun comboMove(key: KeyItem, sx: Float, sy: Float) {
+        if (key.comboMode != 0) return
+        val st = synchronized(comboLock) { comboStates[key.id] } ?: return
+        val dx0 = if (st.downX.isNaN()) sx else st.downX
+        val dy0 = if (st.downY.isNaN()) sy else st.downY
+        val gain = key.comboGain.coerceIn(10, 400) / 100f
+        val tx = (st.anchorX + (sx - dx0) * gain).coerceIn(0f, (screenW - 1).toFloat())
+        val ty = (st.anchorY + (sy - dy0) * gain).coerceIn(0f, (screenH - 1).toFloat())
+        queueJoyTouchMove(st, tx, ty)
+    }
+
+    private fun stopCombo(key: KeyItem) {
+        val st = synchronized(comboLock) { comboStates.remove(key.id) } ?: return
+        val code = key.keyCode
+        joyWorker.execute {
+            val id = synchronized(st) {
+                val cur = st.touchId
+                st.touchId = -1
+                st.pendingX = Float.NaN
+                st.pendingY = Float.NaN
+                cur
+            }
+            if (id >= 0) ShizukuInjector.touchUp(id)
+            if (code > 0) ShizukuInjector.keyUp(code)
+        }
+    }
+
     // ==================== 虚拟摇杆 ====================
 
     /** 一根手指按住摇杆期间的状态 */
@@ -2164,7 +2244,8 @@ class KeypadOverlay(private val context: Context) {
     private fun syncAnchorMarkers() {
         val wanted = if (editMode) {
             keys.filter {
-                (it.type == KeyType.JOYSTICK && it.stickMode == 1) || it.type == KeyType.MAP
+                (it.type == KeyType.JOYSTICK && it.stickMode == 1) ||
+                    it.type == KeyType.MAP || it.type == KeyType.COMBO
             }
         } else {
             emptyList()
@@ -2358,6 +2439,9 @@ class KeypadOverlay(private val context: Context) {
             // 触摸映射：把这次按键变成对目标点的一次触摸
             key.type == KeyType.MAP -> mapStart(key)
 
+            // 按住 + 滑动：键值按住，同时按住输出点
+            key.type == KeyType.COMBO -> startCombo(key, screenX, screenY)
+
             key.type == KeyType.TOUCH -> {
                 val v = keyViews[key.id] ?: return
                 val p = v.layoutParams as? WindowManager.LayoutParams ?: return
@@ -2453,6 +2537,8 @@ class KeypadOverlay(private val context: Context) {
             key.type == KeyType.TOUCH -> touchKeyUp(key)
 
             key.type == KeyType.MAP -> mapStop(key)
+
+            key.type == KeyType.COMBO -> stopCombo(key)
             key.type == KeyType.MOUSE_LEFT && cloudMouse && click -> finishCloudHold(key)
             key.type.isMouse && click && key.type != KeyType.WHEEL_UP && key.type != KeyType.WHEEL_DOWN -> {
                 injectMouse { doMouseKey(key.type) }
@@ -2992,7 +3078,9 @@ class KeypadOverlay(private val context: Context) {
                     // 我们收不到 UP（按下态卡住、下一次点没反应），
                     // 下面的应用却收到一个永远抬不起来的按下 —— 看起来就是"点一下变长按"。
                     val ext = externalPadToken
-                    val hasJoy = pointerTargets.values.any { it.type == KeyType.JOYSTICK }
+                    val hasJoy = pointerTargets.values.any {
+                        it.type == KeyType.JOYSTICK || it.type == KeyType.COMBO
+                    }
                     if (forwardTokens.isEmpty() && ext == null && !hasJoy) return true
                     view.getLocationOnScreen(loc)
                     for (i in 0 until ev.pointerCount) {
@@ -3006,7 +3094,11 @@ class KeypadOverlay(private val context: Context) {
                             movePadDrag(sx, sy)
                         } else {
                             val k = pointerTargets[token]
-                            if (k != null && k.type == KeyType.JOYSTICK) joyMove(k, sx, sy)
+                            when (k?.type) {
+                                KeyType.JOYSTICK -> joyMove(k, sx, sy)
+                                KeyType.COMBO -> comboMove(k, sx, sy)
+                                else -> Unit
+                            }
                         }
                     }
                     return true
@@ -3583,6 +3675,15 @@ class KeypadOverlay(private val context: Context) {
         val etStickDown = view.findViewById<EditText>(R.id.etStickDown)
         val etStickLeft = view.findViewById<EditText>(R.id.etStickLeft)
         val etStickRight = view.findViewById<EditText>(R.id.etStickRight)
+        val llCombo = view.findViewById<LinearLayout>(R.id.llCombo)
+        val spinnerComboKey = view.findViewById<Spinner>(R.id.spinnerComboKey)
+        val spinnerComboMode = view.findViewById<Spinner>(R.id.spinnerComboMode)
+        val llComboGain = view.findViewById<LinearLayout>(R.id.llComboGain)
+        val llComboSweep = view.findViewById<LinearLayout>(R.id.llComboSweep)
+        val etComboGain = view.findViewById<EditText>(R.id.etComboGain)
+        val etComboDx = view.findViewById<EditText>(R.id.etComboDx)
+        val etComboDy = view.findViewById<EditText>(R.id.etComboDy)
+        val etComboMs = view.findViewById<EditText>(R.id.etComboMs)
         val btnAnchorCenter = view.findViewById<Button>(R.id.btnAnchorCenter)
         val tvInjectTitle = view.findViewById<TextView>(R.id.tvInjectTitle)
         val tvInjectHint = view.findViewById<TextView>(R.id.tvInjectHint)
@@ -3654,6 +3755,41 @@ class KeypadOverlay(private val context: Context) {
         spinnerStickSrc.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: AdapterView<*>?, v: View?, position: Int, id: Long) =
                 syncPadAxisVisibility()
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
+        }
+
+        // 按住+滑动：要按住哪个键值 + 滑动方式
+        val comboOptions = KeyCatalog.all.filter { it.type == KeyType.KEY && it.keyCode > 0 }
+        spinnerComboKey.adapter = ArrayAdapter(
+            themeCtx,
+            android.R.layout.simple_spinner_dropdown_item,
+            comboOptions.map { KeyCatalog.displayLabel(themeCtx, it) }
+        )
+        val comboStart = comboOptions.indexOfFirst { it.keyCode == (existing?.keyCode ?: KeyEvent.KEYCODE_SPACE) }
+        spinnerComboKey.setSelection(if (comboStart >= 0) comboStart else 0)
+        spinnerComboMode.adapter = ArrayAdapter(
+            themeCtx,
+            android.R.layout.simple_spinner_dropdown_item,
+            listOf(
+                getString(R.string.dialog_combo_mode_follow),
+                getString(R.string.dialog_combo_mode_fixed)
+            )
+        )
+        spinnerComboMode.setSelection((existing?.comboMode ?: 0).coerceIn(0, 1))
+        etComboGain.setText((existing?.comboGain ?: 100).toString())
+        etComboDx.setText(((existing?.sweepDx ?: 0.30f) * 100).roundToInt().toString())
+        etComboDy.setText(((existing?.sweepDy ?: 0f) * 100).roundToInt().toString())
+        etComboMs.setText((existing?.sweepMs ?: 200).toString())
+
+        fun syncComboMode() {
+            val fixed = spinnerComboMode.selectedItemPosition == 1
+            llComboGain.visibility = if (fixed) View.GONE else View.VISIBLE
+            llComboSweep.visibility = if (fixed) View.VISIBLE else View.GONE
+        }
+        syncComboMode()
+        spinnerComboMode.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, v: View?, position: Int, id: Long) =
+                syncComboMode()
             override fun onNothingSelected(parent: AdapterView<*>?) {}
         }
 
@@ -3757,6 +3893,7 @@ class KeypadOverlay(private val context: Context) {
             tvInjectTitle.visibility = if (keyMode) View.VISIBLE else View.GONE
             tvInjectHint.visibility = if (keyMode) View.VISIBLE else View.GONE
             llJoystick.visibility = if (optionType == KeyType.JOYSTICK) View.VISIBLE else View.GONE
+            llCombo.visibility = if (optionType == KeyType.COMBO) View.VISIBLE else View.GONE
             llCustomCode.visibility = if (position == customIndex) View.VISIBLE else View.GONE
         }
         syncTypeVisibility(startIndex)
@@ -3807,6 +3944,19 @@ class KeypadOverlay(private val context: Context) {
                     } else {
                         option.keyCode
                     }
+                    // 按住+滑动：真正的键值来自它自己的下拉框（目录项本身的 keyCode 是 0）
+                    val comboKeyCode = comboOptions.getOrNull(spinnerComboKey.selectedItemPosition)
+                        ?.keyCode ?: KeyEvent.KEYCODE_SPACE
+                    val effCode = if (type == KeyType.COMBO) comboKeyCode else keyCode
+                    val comboMode = spinnerComboMode.selectedItemPosition.coerceIn(0, 1)
+                    val comboGain = etComboGain.text.toString().trim().toIntOrNull()
+                        ?.coerceIn(10, 400) ?: 100
+                    val comboSweepDx = ((etComboDx.text.toString().trim().toFloatOrNull() ?: 30f) / 100f)
+                        .coerceIn(-1.5f, 1.5f)
+                    val comboSweepDy = ((etComboDy.text.toString().trim().toFloatOrNull() ?: 0f) / 100f)
+                        .coerceIn(-1.5f, 1.5f)
+                    val comboSweepMs = etComboMs.text.toString().trim().toIntOrNull()
+                        ?.coerceIn(40, 3000) ?: 200
                     val size = etSize.text.toString().trim().toIntOrNull()?.coerceIn(40, 120) ?: 60
                     val shape = spinnerShape.selectedItemPosition.coerceIn(0, 1)
                     val switchable = cbOneKey.isChecked
@@ -3826,13 +3976,18 @@ class KeypadOverlay(private val context: Context) {
                             cx = (0.42f + offset).coerceIn(0.05f, 0.95f),
                             cy = (0.40f + offset).coerceIn(0.05f, 0.95f),
                             label = label,
-                            keyCode = keyCode,
+                            keyCode = effCode,
                             type = type,
                             shape = shape,
                             sizeDp = size,
                             switchable = switchable,
                             latch = latchFlag,
                             stickMode = stickMode,
+                            comboMode = comboMode,
+                            comboGain = comboGain,
+                            sweepDx = comboSweepDx,
+                            sweepDy = comboSweepDy,
+                            sweepMs = comboSweepMs,
                             stickSrc = spinnerStickSrc.selectedItemPosition.coerceIn(0, 1),
                             joyAxis = spinnerJoyAxis.selectedItemPosition.coerceIn(0, 2),
                             deadzone = etDeadzone.text.toString().trim().toIntOrNull()
@@ -3867,13 +4022,20 @@ class KeypadOverlay(private val context: Context) {
                         // 改配置前先解掉锁定，避免旧窗口/旧键值残留按下状态
                         if (latchedKeys.remove(existing.id)) releaseKey(existing)
                         existing.label = label
-                        existing.keyCode = keyCode
+                        existing.keyCode = effCode
                         existing.type = type
                         existing.shape = shape
                         existing.sizeDp = size
                         existing.switchable = switchable
                         existing.latch = latchFlag
                         existing.stickMode = stickMode
+                        existing.comboMode = comboMode
+                        existing.comboGain = comboGain
+                        if (type == KeyType.COMBO) {
+                            existing.sweepDx = comboSweepDx
+                            existing.sweepDy = comboSweepDy
+                            existing.sweepMs = comboSweepMs
+                        }
                         existing.stickSrc = spinnerStickSrc.selectedItemPosition.coerceIn(0, 1)
                         existing.joyAxis = spinnerJoyAxis.selectedItemPosition.coerceIn(0, 2)
                         existing.deadzone = etDeadzone.text.toString().trim().toIntOrNull()

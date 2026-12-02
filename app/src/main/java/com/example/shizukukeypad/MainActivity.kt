@@ -93,6 +93,9 @@ class MainActivity : Activity() {
         findViewById<View>(R.id.btnHelp).setOnClickListener {
             startActivity(Intent(this, HelpActivity::class.java))
         }
+        // 右上角溢出菜单：以前顶栏一个 ⓘ、页面底部又一组入口，同一个东家两处开门；
+        // 现在统一收进这里，顶栏只留「更多」和「关于」两个入口。
+        findViewById<View>(R.id.btnMenu).setOnClickListener { anchor -> showOverflowMenu(anchor) }
         // 鼠标三种移动方式的随手教程：就地弹出来，不用翻帮助页
         findViewById<TextView>(R.id.tvMouseGuide).setOnClickListener {
             com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
@@ -351,6 +354,26 @@ class MainActivity : Activity() {
      * 鼠标输出方式：0 直通 / 1 相对 / 2 触摸板。
      * 「目标自带触控板」原来是独立的第 4 档，现在并成触摸板档上的一个开关。
      */
+
+    /** 顶栏「更多」：帮助、关于、导入导出，一个入口全在 */
+    private fun showOverflowMenu(anchor: View) {
+        val popup = androidx.appcompat.widget.PopupMenu(this, anchor)
+        popup.menu.add(0, 1, 0, R.string.menu_help)
+        popup.menu.add(0, 2, 1, R.string.menu_export)
+        popup.menu.add(0, 3, 2, R.string.menu_import)
+        popup.menu.add(0, 4, 3, R.string.menu_about)
+        popup.setOnMenuItemClickListener { item ->
+            when (item.itemId) {
+                1 -> startActivity(Intent(this, HelpActivity::class.java))
+                2 -> exportProfileFile()
+                3 -> importProfileFile()
+                4 -> startActivity(Intent(this, AboutActivity::class.java))
+            }
+            true
+        }
+        popup.show()
+    }
+
     private fun setupMouseOutput() {
         val group = findViewById<RadioGroup>(R.id.radioMouseOutput) ?: return
         val saved = KeyStore.loadMouseOutput(this).coerceIn(1, 2)

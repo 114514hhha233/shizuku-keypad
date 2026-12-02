@@ -17,6 +17,9 @@ enum class KeyType {
     TOUCH,
     /** 触摸映射：把一次按键变成对屏幕上某个点的触摸（点按/连点/滑动/双指缩放） */
     MAP,
+
+    /** 按住 + 滑动：按住时既注入键值，又按住在输出点，手指拖动就是滑屏（两者并发） */
+    COMBO,
     JOYSTICK,
     /** 指托：只占住手势，不发任何键，用来让后续手指能被浮层接管 */
     ANCHOR,
@@ -92,7 +95,11 @@ data class KeyItem(
     /** 手柄哪根杆：0 左摇杆，1 右摇杆，2 十字键 */
     var joyAxis: Int = 0,
     /** 摇杆死区（百分比） */
-    var deadzone: Int = 15
+    var deadzone: Int = 15,
+    /** 按住+滑动的滑动方式：0 跟手拖动，1 固定滑动（按下即走一次） */
+    var comboMode: Int = 0,
+    /** 跟手拖动的灵敏度（百分比） */
+    var comboGain: Int = 100
 )
 
 /** 键位目录中的一项；鼠标动作没有 keyCode，用 type 区分。
@@ -209,8 +216,11 @@ object KeyCatalog {
     /** 虚拟摇杆：键值模式输出 WASD，触摸模式在输出点注入手指 */
     private val joystick = listOf(KeyOption("虚拟摇杆", 0, KeyType.JOYSTICK, R.string.key_joystick))
 
+    /** 按住 + 滑动：一个键同时做"按住某键"和"按住屏幕并拖动" */
+    private val combo = listOf(KeyOption("按住+滑动", 0, KeyType.COMBO, R.string.key_combo))
+
     val all: List<KeyOption> by lazy {
-        anchor + joystick + wasd + common + mouse + otherLetters + digits + arrows +
+        anchor + joystick + combo + wasd + common + mouse + otherLetters + digits + arrows +
             functionKeys + special + numpad + custom
     }
 
@@ -416,7 +426,9 @@ object KeyStore {
                         showWidget = o.optBoolean("showWidget", true),
                         stickSrc = o.optInt("stickSrc", 0).coerceIn(0, 1),
                         joyAxis = o.optInt("joyAxis", 0).coerceIn(0, 2),
-                        deadzone = o.optInt("deadzone", 15).coerceIn(0, 80)
+                        deadzone = o.optInt("deadzone", 15).coerceIn(0, 80),
+                        comboMode = o.optInt("comboMode", 0).coerceIn(0, 1),
+                        comboGain = o.optInt("comboGain", 100).coerceIn(10, 400)
                     )
                 )
             }
@@ -464,6 +476,8 @@ object KeyStore {
                     .put("stickSrc", k.stickSrc)
                     .put("joyAxis", k.joyAxis)
                     .put("deadzone", k.deadzone)
+                    .put("comboMode", k.comboMode)
+                    .put("comboGain", k.comboGain)
             )
         }
         return arr

@@ -452,6 +452,142 @@
                 android:textSize="11sp" />
         </LinearLayout>
 
+        <!-- 按住+滑动 -->
+        <LinearLayout
+            android:id="@+id/llCombo"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:background="@drawable/dlg_card"
+            android:orientation="vertical"
+            android:padding="14dp"
+            android:visibility="gone">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="6dp"
+                android:letterSpacing="0.06"
+                android:text="@string/dialog_combo_hold_label"
+                android:textColor="#7C8AA0"
+                android:textSize="11sp" />
+
+            <Spinner
+                android:id="@+id/spinnerComboKey"
+                android:layout_width="match_parent"
+                android:layout_height="44dp" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:layout_marginBottom="6dp"
+                android:letterSpacing="0.06"
+                android:text="@string/dialog_combo_mode_label"
+                android:textColor="#7C8AA0"
+                android:textSize="11sp" />
+
+            <Spinner
+                android:id="@+id/spinnerComboMode"
+                android:layout_width="match_parent"
+                android:layout_height="44dp" />
+
+            <LinearLayout
+                android:id="@+id/llComboGain"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:text="@string/dialog_combo_gain_label"
+                    android:textColor="#3C4759"
+                    android:textSize="12sp" />
+
+                <EditText
+                    android:id="@+id/etComboGain"
+                    android:layout_width="match_parent"
+                    android:layout_height="46dp"
+                    android:hint="@string/dialog_combo_gain_hint"
+                    android:inputType="number"
+                    android:maxLines="1"
+                    android:textColor="#111827"
+                    android:textSize="15sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/llComboSweep"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:text="@string/dialog_combo_dx_label"
+                    android:textColor="#3C4759"
+                    android:textSize="12sp" />
+
+                <EditText
+                    android:id="@+id/etComboDx"
+                    android:layout_width="match_parent"
+                    android:layout_height="46dp"
+                    android:hint="@string/dialog_combo_dx_hint"
+                    android:inputType="numberDecimal|numberSigned"
+                    android:maxLines="1"
+                    android:textColor="#111827"
+                    android:textSize="15sp" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="@string/dialog_combo_dy_label"
+                    android:textColor="#3C4759"
+                    android:textSize="12sp" />
+
+                <EditText
+                    android:id="@+id/etComboDy"
+                    android:layout_width="match_parent"
+                    android:layout_height="46dp"
+                    android:hint="@string/dialog_combo_dy_hint"
+                    android:inputType="numberDecimal|numberSigned"
+                    android:maxLines="1"
+                    android:textColor="#111827"
+                    android:textSize="15dp" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="@string/dialog_combo_ms_label"
+                    android:textColor="#3C4759"
+                    android:textSize="12sp" />
+
+                <EditText
+                    android:id="@+id/etComboMs"
+                    android:layout_width="match_parent"
+                    android:layout_height="46dp"
+                    android:hint="@string/dialog_combo_ms_hint"
+                    android:inputType="number"
+                    android:maxLines="1"
+                    android:textColor="#111827"
+                    android:textSize="15dp" />
+            </LinearLayout>
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="@string/dialog_combo_tip"
+                android:textColor="#7C8AA0"
+                android:textSize="11sp" />
+        </LinearLayout>
+
         <!-- 注入方式 -->
         <LinearLayout
             android:layout_width="match_parent"
