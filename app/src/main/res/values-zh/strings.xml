@@ -387,7 +387,7 @@
     <string name="home_map_sweep">默认滑动时长（毫秒）</string>
     <string name="home_map_tip">新建映射点时套用这里的默认值；单个映射点里还能单独改。</string>
     <string name="home_map_add">映射点在浮层里用 ＋ 添加</string>
-    <string name="section_group_inject">1 · 浮层按键 —— 直接注入键鼠</string>
+    <string name="section_group_inject">浮层按键 —— 直接注入键鼠</string>
     <string name="section_group_inject_desc">这些按键会变成真正的键盘 / 鼠标事件，游戏把它当成一个物理外设。</string>
     <string name="section_group_map">2 · 触摸映射 —— 内置映射</string>
     <string name="section_group_map_desc">这些按键会变成屏幕上的真触摸。游戏只认触摸、或者不想再装映射软件时，用这组。</string>
@@ -416,4 +416,6 @@
     <string name="dialog_joy_axis_option_hat">十字键</string>
     <string name="dialog_deadzone_label">死区（百分比）</string>
     <string name="dialog_deadzone_hint">例如 15</string>
+    <string name="add_key_batch">批量添加按键（多选）</string>
+    <string name="toast_batch_keys_added">已添加 %1$d 个按键</string>
 </resources>

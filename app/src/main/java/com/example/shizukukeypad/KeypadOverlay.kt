@@ -1056,17 +1056,52 @@ class KeypadOverlay(private val context: Context) {
                 .setItems(
                     arrayOf(
                         getString(R.string.add_key_normal),
-                        getString(R.string.add_key_macro),
-                        getString(R.string.add_key_map)
+                        getString(R.string.add_key_batch),
+                        getString(R.string.add_key_macro)
                     )
                 ) { _, which ->
                     when (which) {
                         0 -> showKeyDialog(null)
-                        1 -> promptNewMacroKey()
-                        else -> showMapDialog(null)
+                        1 -> promptBatchKeys()
+                        else -> promptNewMacroKey()
                     }
                 }
         )
+    }
+
+    /**
+     * 批量添加普通按键：选一组 → 勾多个 → 一次全放到屏幕上，按网格错开摆放。
+     * 复用宏编辑器那套分组多选，找键不用翻长列表。
+     */
+    private fun promptBatchKeys() {
+        pickMacroStep { codes ->
+            val list = codes.distinct()
+            if (list.isEmpty()) return@pickMacroStep
+            var added = 0
+            list.forEachIndexed { i, code ->
+                if (keys.any { it.type == KeyType.KEY && it.keyCode == code }) return@forEachIndexed
+                val col = i % 4
+                val row = (i / 4) % 5
+                val item = KeyItem(
+                    id = System.nanoTime() + i,
+                    cx = (0.30f + col * 0.11f).coerceIn(0.06f, 0.94f),
+                    cy = (0.30f + row * 0.10f).coerceIn(0.06f, 0.94f),
+                    label = KeyCatalog.labelOf(themeCtx, code),
+                    keyCode = code,
+                    type = KeyType.KEY,
+                    sizeDp = 56
+                )
+                keys.add(item)
+                if (isKeyVisible(item)) addKeyWindow(item)
+                added++
+            }
+            KeyStore.saveKeys(context, keys)
+            refreshEvdev()
+            applyKeyTouchability()
+            bringToolbarToFront()
+            if (!editMode) toggleEdit()
+            toast(getString(R.string.toast_batch_keys_added, added))
+        }
     }
 
     /** 新建一个宏按键：先图形化攒步骤，再把它放到屏幕中间 */

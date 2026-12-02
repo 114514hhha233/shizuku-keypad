@@ -380,6 +380,8 @@ object KeyStore {
                     leftCode = KeyEvent.KEYCODE_A
                     rightCode = KeyEvent.KEYCODE_D
                 }
+                // 触摸映射整块已停用：旧配置里存着的映射点不再加载，免得留在浮层上又点不动
+                if (type == KeyType.MAP) continue
                 out.add(
                     KeyItem(
                         id = o.optLong("id", i + 1L),
@@ -721,7 +723,12 @@ object KeyStore {
                 sp.edit().putInt(K_MOUSE_OUTPUT, 2).apply()
                 return 2
             }
-            return v.coerceIn(0, 2)
+            // 「直通」和「相对」行为重合，这档下线了：读到 0 就地落到「相对」
+            if (v == 0) {
+                sp.edit().putInt(K_MOUSE_OUTPUT, 1).apply()
+                return 1
+            }
+            return v.coerceIn(1, 2)
         }
         return if (sp.getBoolean(K_CLOUD_MOUSE, false)) 0 else 1
     }

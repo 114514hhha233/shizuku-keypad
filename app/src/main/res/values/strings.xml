@@ -386,7 +386,7 @@
     <string name="home_map_sweep">Default swipe duration (ms)</string>
     <string name="home_map_tip">New mapping points start from these values; each one can still be tuned individually.</string>
     <string name="home_map_add">Add a mapping point in the overlay (＋)</string>
-    <string name="section_group_inject">1 · Overlay keys — injected keyboard &amp; mouse</string>
+    <string name="section_group_inject">Overlay keys — injected keyboard &amp; mouse</string>
     <string name="section_group_inject_desc">These keys become real keyboard / mouse events, so the game treats them as a physical device.</string>
     <string name="section_group_map">2 · Touch mapping — built in</string>
     <string name="section_group_map_desc">These keys become touches on the screen itself. Use it when the game only understands touches, or when no mapper is installed.</string>
@@ -415,4 +415,6 @@
     <string name="dialog_joy_axis_option_hat">D-pad</string>
     <string name="dialog_deadzone_label">Dead zone (%)</string>
     <string name="dialog_deadzone_hint">e.g. 15</string>
+    <string name="add_key_batch">Several keys at once (pick multiple)</string>
+    <string name="toast_batch_keys_added">Added %1$d keys</string>
 </resources>

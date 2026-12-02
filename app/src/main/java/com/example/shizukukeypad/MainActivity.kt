@@ -353,27 +353,16 @@ class MainActivity : Activity() {
      */
     private fun setupMouseOutput() {
         val group = findViewById<RadioGroup>(R.id.radioMouseOutput) ?: return
-        val saved = KeyStore.loadMouseOutput(this).coerceIn(0, 2)
-        group.check(
-            when (saved) {
-                0 -> R.id.rbOutDirect
-                2 -> R.id.rbOutTouch
-                else -> R.id.rbOutRelative
-            }
-        )
+        val saved = KeyStore.loadMouseOutput(this).coerceIn(1, 2)
+        group.check(if (saved == 2) R.id.rbOutTouch else R.id.rbOutRelative)
         group.setOnCheckedChangeListener { _, checkedId ->
-            val mode = when (checkedId) {
-                R.id.rbOutDirect -> 0
-                R.id.rbOutTouch -> 2
-                else -> 1
-            }
+            val mode = if (checkedId == R.id.rbOutTouch) 2 else 1
             KeyStore.saveMouseOutput(this@MainActivity, mode)
-            // 直通不做放大，滑条跟着置灰
-            findViewById<Slider>(R.id.seekMouseGain).isEnabled = mode != 0
+            findViewById<Slider>(R.id.seekMouseGain)?.isEnabled = true
             applyTouchGainVisible(mode)
             OverlayService.current?.setMouseOutput(mode)
         }
-        findViewById<Slider>(R.id.seekMouseGain).isEnabled = saved != 0
+        findViewById<Slider>(R.id.seekMouseGain)?.isEnabled = true
         applyTouchGainVisible(saved)
     }
 
