@@ -333,19 +333,6 @@ class MainActivity : Activity() {
         }
         findViewById<Slider>(R.id.seekMouseGain).isEnabled = saved != 0
         applyTouchGainVisible(saved)
-
-        val swNative = findViewById<MaterialSwitch>(R.id.swNativePad)
-        swNative.isChecked = KeyStore.loadNativePad(this)
-        swNative.setOnCheckedChangeListener { _, checked ->
-            KeyStore.saveNativePad(this@MainActivity, checked)
-            if (OverlayService.overlayShowing) {
-                OverlayService.current?.setNativePad(checked)
-            } else {
-                toast(getString(
-                    if (checked) R.string.toast_native_pad_on else R.string.toast_native_pad_off
-                ))
-            }
-        }
     }
 
     /** 云游戏鼠标：坐标直通 + 左键长按按住。开着时灵敏度滑条不再起作用 */
@@ -424,7 +411,6 @@ class MainActivity : Activity() {
         val visible = if (mode == 2) View.VISIBLE else View.GONE
         findViewById<View>(R.id.tvTouchGain)?.visibility = visible
         findViewById<View>(R.id.seekTouchGain)?.visibility = visible
-        findViewById<View>(R.id.rowNativePad)?.visibility = visible
     }
 
     private fun setupPresetButtons() {

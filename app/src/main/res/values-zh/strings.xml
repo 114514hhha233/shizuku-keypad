@@ -342,8 +342,4 @@
     <string name="macro_group_symbols">符号</string>
     <string name="macro_group_numpad">小键盘</string>
     <string name="macro_group_other">其它（Ins、Home、PgUp…）</string>
-    <string name="mouse_native_pad">目标自带触控板</string>
-    <string name="mouse_native_pad_desc">只对「触摸板」这一档有效。打开：完全不注入触摸、只发按键；适合盖世游戏这种自己搬光标、只把手指位移当鼠标位移的模拟器。</string>
-    <string name="toast_native_pad_on">已交给目标自己的触控板，只发按键</string>
-    <string name="toast_native_pad_off">已恢复注入触摸</string>
 </resources>

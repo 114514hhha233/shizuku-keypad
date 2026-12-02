@@ -341,8 +341,4 @@
     <string name="macro_group_symbols">Symbols</string>
     <string name="macro_group_numpad">Numpad</string>
     <string name="macro_group_other">Other (Ins, Home, PgUp...)</string>
-    <string name="mouse_native_pad">Target has its own trackpad</string>
-    <string name="mouse_native_pad_desc">Only for touchpad mode. On: never inject touch, only send buttons - for emulators that move their own cursor (e.g. GaiShi).</string>
-    <string name="toast_native_pad_on">Touch left to the target, buttons only</string>
-    <string name="toast_native_pad_off">Touchpad injection back on</string>
 </resources>

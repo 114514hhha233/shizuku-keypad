@@ -300,7 +300,6 @@ object KeyStore {
     private const val K_MOUSE_GAIN = "mouse_gain"
     private const val K_MOUSE_TOUCH_GAIN = "mouse_touch_gain"
     private const val K_MOUSE_OUTPUT = "mouse_output"
-    private const val K_NATIVE_PAD = "native_pad"
     private const val K_CLOUD_MOUSE = "cloud_mouse"
     private const val K_MOUSE_RELATIVE = "mouse_relative"
     private const val K_GAME_KEYBOARD = "game_keyboard"
@@ -638,9 +637,9 @@ object KeyStore {
         val sp = sp(ctx)
         if (sp.contains(K_MOUSE_OUTPUT)) {
             val v = sp.getInt(K_MOUSE_OUTPUT, 1)
-            // 老版本的第 4 档「原生触摸板」已经并进「触摸板」里当开关，读到 3 就地迁移
+            // 老版本的第 4 档「原生触摸板」已经取消，读到 3 就地落到「触摸板」
             if (v == 3) {
-                sp.edit().putInt(K_MOUSE_OUTPUT, 2).putBoolean(K_NATIVE_PAD, true).apply()
+                sp.edit().putInt(K_MOUSE_OUTPUT, 2).apply()
                 return 2
             }
             return v.coerceIn(0, 2)
@@ -648,11 +647,6 @@ object KeyStore {
         return if (sp.getBoolean(K_CLOUD_MOUSE, false)) 0 else 1
     }
 
-    fun loadNativePad(ctx: Context): Boolean = sp(ctx).getBoolean(K_NATIVE_PAD, false)
-
-    fun saveNativePad(ctx: Context, value: Boolean) {
-        sp(ctx).edit().putBoolean(K_NATIVE_PAD, value).apply()
-    }
 
     fun saveMouseOutput(ctx: Context, value: Int) {
         sp(ctx).edit().putInt(K_MOUSE_OUTPUT, value.coerceIn(0, 2)).apply()
