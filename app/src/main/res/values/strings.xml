@@ -341,4 +341,56 @@
     <string name="macro_group_symbols">Symbols</string>
     <string name="macro_group_numpad">Numpad</string>
     <string name="macro_group_other">Other (Ins, Home, PgUp...)</string>
+    <!-- ===== 触摸映射（内置映射 / vc63） ===== -->
+    <string name="add_key_map">Touch mapping point (press = touch a spot)</string>
+    <string name="map_add_title">New touch mapping point</string>
+    <string name="map_edit_title">Edit touch mapping point</string>
+    <string name="map_subtitle">Pressing this key turns into a real touch on the target spot. The target is the yellow ✛ you drag in edit mode.</string>
+    <string name="map_default_label">Map</string>
+    <string name="map_section_name">Name</string>
+    <string name="map_label_hint">e.g. Fire / Jump / Recenter</string>
+    <string name="map_section_kind">Mode</string>
+    <string name="map_kind_tap">Tap (repeatable)</string>
+    <string name="map_kind_sweep">Swipe</string>
+    <string name="map_kind_pinch">Two-finger pinch</string>
+    <string name="map_section_target">Target spot</string>
+    <string name="map_target_unset">No target yet — use the button below and drag ✛</string>
+    <string name="map_target_value">Target: X %1$d%% · Y %2$d%%</string>
+    <string name="map_target_hint">In edit mode the yellow ✛ is the target; drag it onto the spot you want to touch.</string>
+    <string name="map_target_pick">Set target by dragging ✛</string>
+    <string name="map_section_tap">Tap options</string>
+    <string name="map_repeat_label">Repeat interval (ms, 0 = stay pressed)</string>
+    <string name="map_repeat_hint">e.g. 50; 0 = no auto-repeat</string>
+    <string name="map_hold_label">Long-press delay (ms, 0 = touch immediately)</string>
+    <string name="map_hold_hint">e.g. 250; lets one key act as tap or hold</string>
+    <string name="map_section_sweep">Swipe / pinch options</string>
+    <string name="map_sweep_dx_label">Horizontal distance (% of screen width, negative = left)</string>
+    <string name="map_sweep_dx_hint">e.g. 30</string>
+    <string name="map_sweep_dy_label">Vertical distance (% of screen height, negative = up)</string>
+    <string name="map_sweep_dy_hint">e.g. 0</string>
+    <string name="map_sweep_ms_label">Duration (ms)</string>
+    <string name="map_sweep_ms_hint">e.g. 200</string>
+    <string name="map_section_pinch">Pinch options</string>
+    <string name="map_pinch_span_label">Initial finger gap (dp)</string>
+    <string name="map_pinch_span_hint">e.g. 90</string>
+    <string name="map_pinch_tip">Pinch uses the horizontal distance above: positive spreads (zoom in), negative closes (zoom out).</string>
+    <string name="map_section_look">Look</string>
+    <string name="map_size_label">Key size (dp, 40-120)</string>
+    <string name="map_size_hint">e.g. 56</string>
+    <string name="toast_map_saved">Mapping point saved</string>
+    <string name="toast_map_pick">Drag the yellow ✛ onto the spot you want; leave edit mode to save</string>
+    <string name="home_map_title">Touch mapping (built-in)</string>
+    <string name="home_map_desc">No need for third-party mappers: add mapping points here and a key becomes a real touch on screen.</string>
+    <string name="home_map_repeat">Default repeat interval (ms)</string>
+    <string name="home_map_hold">Default long-press delay (ms)</string>
+    <string name="home_map_sweep">Default swipe duration (ms)</string>
+    <string name="home_map_tip">New mapping points start from these values; each one can still be tuned individually.</string>
+    <string name="home_map_add">Add a mapping point in the overlay (＋)</string>
+    <string name="section_group_inject">1 · Overlay keys — injected keyboard &amp; mouse</string>
+    <string name="section_group_inject_desc">These keys become real keyboard / mouse events, so the game treats them as a physical device.</string>
+    <string name="section_group_map">2 · Touch mapping — built in</string>
+    <string name="section_group_map_desc">These keys become touches on the screen itself. Use it when the game only understands touches, or when no mapper is installed.</string>
+    <string name="map_repeat_value">Default repeat interval: %1$d ms</string>
+    <string name="map_hold_value">Default long-press delay: %1$d ms</string>
+    <string name="map_sweep_value">Default swipe duration: %1$d ms</string>
 </resources>

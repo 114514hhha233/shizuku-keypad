@@ -342,4 +342,56 @@
     <string name="macro_group_symbols">符号</string>
     <string name="macro_group_numpad">小键盘</string>
     <string name="macro_group_other">其它（Ins、Home、PgUp…）</string>
+    <!-- ===== 触摸映射（内置映射 / vc63） ===== -->
+    <string name="add_key_map">触摸映射点（按下 = 点屏幕某处）</string>
+    <string name="map_add_title">新建触摸映射点</string>
+    <string name="map_edit_title">编辑触摸映射点</string>
+    <string name="map_subtitle">按下这个键 = 在目标点做一次真触摸。目标点就是编辑模式里那个黄色 ✛。</string>
+    <string name="map_default_label">映射点</string>
+    <string name="map_section_name">名称</string>
+    <string name="map_label_hint">比如：开火 / 跳跃 / 视角复位</string>
+    <string name="map_section_kind">方式</string>
+    <string name="map_kind_tap">点按（可连点）</string>
+    <string name="map_kind_sweep">滑动</string>
+    <string name="map_kind_pinch">双指缩放</string>
+    <string name="map_section_target">目标点</string>
+    <string name="map_target_unset">还没设目标点，点下面按钮去拖 ✛</string>
+    <string name="map_target_value">目标点：X %1$d%% · Y %2$d%%</string>
+    <string name="map_target_hint">编辑模式下屏幕上那个黄色 ✛ 就是目标点，拖到要触摸的位置即可。</string>
+    <string name="map_target_pick">去屏幕上拖 ✛ 定位</string>
+    <string name="map_section_tap">点按参数</string>
+    <string name="map_repeat_label">连点间隔（毫秒，0 = 按住就一直按着）</string>
+    <string name="map_repeat_hint">例如 50；0 表示不连点</string>
+    <string name="map_hold_label">长按延时（毫秒，0 = 按下立刻点）</string>
+    <string name="map_hold_hint">例如 250；给「短按 / 长按」两种用法</string>
+    <string name="map_section_sweep">滑动 / 缩放参数</string>
+    <string name="map_sweep_dx_label">横向位移（屏宽百分比，负 = 往左）</string>
+    <string name="map_sweep_dx_hint">例如 30</string>
+    <string name="map_sweep_dy_label">纵向位移（屏高百分比，负 = 往上）</string>
+    <string name="map_sweep_dy_hint">例如 0</string>
+    <string name="map_sweep_ms_label">时长（毫秒）</string>
+    <string name="map_sweep_ms_hint">例如 200</string>
+    <string name="map_section_pinch">缩放参数</string>
+    <string name="map_pinch_span_label">两指初始间距（dp）</string>
+    <string name="map_pinch_span_hint">例如 90</string>
+    <string name="map_pinch_tip">缩放用上面的横向位移：正数两指张开（放大），负数靠拢（缩小）。</string>
+    <string name="map_section_look">外观</string>
+    <string name="map_size_label">按键大小（dp，40–120）</string>
+    <string name="map_size_hint">例如 56</string>
+    <string name="toast_map_saved">映射点已保存</string>
+    <string name="toast_map_pick">拖黄色 ✛ 到游戏里要点的位置，拖完退出编辑模式即保存</string>
+    <string name="home_map_title">触摸映射（内置）</string>
+    <string name="home_map_desc">不用再装第三方映射软件：在这里加映射点，按键直接变成屏幕上的真触摸。</string>
+    <string name="home_map_repeat">默认连点间隔（毫秒）</string>
+    <string name="home_map_hold">默认长按延时（毫秒）</string>
+    <string name="home_map_sweep">默认滑动时长（毫秒）</string>
+    <string name="home_map_tip">新建映射点时套用这里的默认值；单个映射点里还能单独改。</string>
+    <string name="home_map_add">映射点在浮层里用 ＋ 添加</string>
+    <string name="section_group_inject">1 · 浮层按键 —— 直接注入键鼠</string>
+    <string name="section_group_inject_desc">这些按键会变成真正的键盘 / 鼠标事件，游戏把它当成一个物理外设。</string>
+    <string name="section_group_map">2 · 触摸映射 —— 内置映射</string>
+    <string name="section_group_map_desc">这些按键会变成屏幕上的真触摸。游戏只认触摸、或者不想再装映射软件时，用这组。</string>
+    <string name="map_repeat_value">默认连点间隔：%1$d 毫秒</string>
+    <string name="map_hold_value">默认长按延时：%1$d 毫秒</string>
+    <string name="map_sweep_value">默认滑动时长：%1$d 毫秒</string>
 </resources>

@@ -1,0 +1,331 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:fillViewport="true"
+    android:fadeScrollbars="false"
+    android:scrollbars="vertical">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingStart="20dp"
+        android:paddingTop="4dp"
+        android:paddingEnd="20dp"
+        android:paddingBottom="4dp">
+
+        <TextView
+            android:id="@+id/tvMapTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/map_add_title"
+            android:textColor="#111827"
+            android:textSize="21sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="@string/map_subtitle"
+            android:textColor="#7C8AA0"
+            android:textSize="12sp" />
+
+        <!-- 名称 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:background="@drawable/dlg_card"
+            android:orientation="vertical"
+            android:padding="14dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="6dp"
+                android:letterSpacing="0.06"
+                android:text="@string/map_section_name"
+                android:textColor="#7C8AA0"
+                android:textSize="11sp" />
+
+            <EditText
+                android:id="@+id/etMapLabel"
+                android:layout_width="match_parent"
+                android:layout_height="44dp"
+                android:hint="@string/map_label_hint"
+                android:inputType="text"
+                android:maxLines="1"
+                android:textColor="#111827"
+                android:textSize="15sp" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:layout_marginBottom="6dp"
+                android:letterSpacing="0.06"
+                android:text="@string/map_section_kind"
+                android:textColor="#7C8AA0"
+                android:textSize="11sp" />
+
+            <Spinner
+                android:id="@+id/spMapKind"
+                android:layout_width="match_parent"
+                android:layout_height="44dp" />
+        </LinearLayout>
+
+        <!-- 目标点 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:background="@drawable/dlg_card"
+            android:orientation="vertical"
+            android:padding="14dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="6dp"
+                android:letterSpacing="0.06"
+                android:text="@string/map_section_target"
+                android:textColor="#7C8AA0"
+                android:textSize="11sp" />
+
+            <TextView
+                android:id="@+id/tvMapTarget"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/map_target_unset"
+                android:textColor="#111827"
+                android:textSize="14sp" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="@string/map_target_hint"
+                android:textColor="#7C8AA0"
+                android:textSize="11sp" />
+
+            <Button
+                android:id="@+id/btnMapPick"
+                android:layout_width="match_parent"
+                android:layout_height="44dp"
+                android:layout_marginTop="10dp"
+                android:text="@string/map_target_pick" />
+        </LinearLayout>
+
+        <!-- 点按参数 -->
+        <LinearLayout
+            android:id="@+id/llMapTap"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:background="@drawable/dlg_card"
+            android:orientation="vertical"
+            android:padding="14dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="6dp"
+                android:letterSpacing="0.06"
+                android:text="@string/map_section_tap"
+                android:textColor="#7C8AA0"
+                android:textSize="11sp" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/map_repeat_label"
+                android:textColor="#111827"
+                android:textSize="13sp" />
+
+            <EditText
+                android:id="@+id/etMapRepeat"
+                android:layout_width="match_parent"
+                android:layout_height="44dp"
+                android:hint="@string/map_repeat_hint"
+                android:inputType="number"
+                android:maxLines="1"
+                android:textColor="#111827"
+                android:textSize="15sp" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="@string/map_hold_label"
+                android:textColor="#111827"
+                android:textSize="13sp" />
+
+            <EditText
+                android:id="@+id/etMapHold"
+                android:layout_width="match_parent"
+                android:layout_height="44dp"
+                android:hint="@string/map_hold_hint"
+                android:inputType="number"
+                android:maxLines="1"
+                android:textColor="#111827"
+                android:textSize="15sp" />
+        </LinearLayout>
+
+        <!-- 滑动参数 -->
+        <LinearLayout
+            android:id="@+id/llMapSweep"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:background="@drawable/dlg_card"
+            android:orientation="vertical"
+            android:padding="14dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="6dp"
+                android:letterSpacing="0.06"
+                android:text="@string/map_section_sweep"
+                android:textColor="#7C8AA0"
+                android:textSize="11sp" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/map_sweep_dx_label"
+                android:textColor="#111827"
+                android:textSize="13sp" />
+
+            <EditText
+                android:id="@+id/etSweepDx"
+                android:layout_width="match_parent"
+                android:layout_height="44dp"
+                android:hint="@string/map_sweep_dx_hint"
+                android:inputType="numberDecimal|numberSigned"
+                android:maxLines="1"
+                android:textColor="#111827"
+                android:textSize="15sp" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="@string/map_sweep_dy_label"
+                android:textColor="#111827"
+                android:textSize="13sp" />
+
+            <EditText
+                android:id="@+id/etSweepDy"
+                android:layout_width="match_parent"
+                android:layout_height="44dp"
+                android:hint="@string/map_sweep_dy_hint"
+                android:inputType="numberDecimal|numberSigned"
+                android:maxLines="1"
+                android:textColor="#111827"
+                android:textSize="15sp" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="@string/map_sweep_ms_label"
+                android:textColor="#111827"
+                android:textSize="13sp" />
+
+            <EditText
+                android:id="@+id/etSweepMs"
+                android:layout_width="match_parent"
+                android:layout_height="44dp"
+                android:hint="@string/map_sweep_ms_hint"
+                android:inputType="number"
+                android:maxLines="1"
+                android:textColor="#111827"
+                android:textSize="15sp" />
+        </LinearLayout>
+
+        <!-- 缩放参数 -->
+        <LinearLayout
+            android:id="@+id/llMapPinch"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:background="@drawable/dlg_card"
+            android:orientation="vertical"
+            android:padding="14dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="6dp"
+                android:letterSpacing="0.06"
+                android:text="@string/map_section_pinch"
+                android:textColor="#7C8AA0"
+                android:textSize="11sp" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/map_pinch_span_label"
+                android:textColor="#111827"
+                android:textSize="13sp" />
+
+            <EditText
+                android:id="@+id/etPinchSpan"
+                android:layout_width="match_parent"
+                android:layout_height="44dp"
+                android:hint="@string/map_pinch_span_hint"
+                android:inputType="number"
+                android:maxLines="1"
+                android:textColor="#111827"
+                android:textSize="15sp" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="@string/map_pinch_tip"
+                android:textColor="#7C8AA0"
+                android:textSize="11sp" />
+        </LinearLayout>
+
+        <!-- 外观 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:background="@drawable/dlg_card"
+            android:orientation="vertical"
+            android:padding="14dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="6dp"
+                android:letterSpacing="0.06"
+                android:text="@string/map_section_look"
+                android:textColor="#7C8AA0"
+                android:textSize="11sp" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/map_size_label"
+                android:textColor="#111827"
+                android:textSize="13sp" />
+
+            <EditText
+                android:id="@+id/etMapSize"
+                android:layout_width="match_parent"
+                android:layout_height="44dp"
+                android:hint="@string/map_size_hint"
+                android:inputType="number"
+                android:maxLines="1"
+                android:textColor="#111827"
+                android:textSize="15sp" />
+        </LinearLayout>
+
+    </LinearLayout>
+</ScrollView>

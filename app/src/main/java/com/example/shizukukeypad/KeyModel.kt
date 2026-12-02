@@ -15,6 +15,8 @@ import java.util.Locale
 enum class KeyType {
     KEY,
     TOUCH,
+    /** 触摸映射：把一次按键变成对屏幕上某个点的触摸（点按/连点/滑动/双指缩放） */
+    MAP,
     JOYSTICK,
     /** 指托：只占住手势，不发任何键，用来让后续手指能被浮层接管 */
     ANCHOR,
@@ -62,7 +64,20 @@ data class KeyItem(
     /** 鼠标摇杆（stickMode=2）按住时注入什么：0 左键，1 右键，2 中键，3 自定义键值 */
     var mouseHold: Int = 0,
     /** mouseHold=3 时按住/松开的键值 */
-    var mouseHoldCode: Int = 0
+    var mouseHoldCode: Int = 0,
+    /** 映射方式：0 点按（可连点）/ 1 滑动 / 2 双指缩放 */
+    var mapKind: Int = 0,
+    /** 连点间隔毫秒，0 = 不连点（按住期间一直点） */
+    var repeatMs: Int = 0,
+    /** 长按延时：按下后等这么久才真正注入，给「轻点/长按」两种用法 */
+    var holdDelayMs: Int = 0,
+    /** 滑动终点相对起点的位移（屏幕比例） */
+    var sweepDx: Float = 0f,
+    var sweepDy: Float = 0f,
+    /** 滑动/缩放的时长毫秒 */
+    var sweepMs: Int = 200,
+    /** 双指缩放的两指初始间距（dp） */
+    var pinchSpanDp: Int = 90
 )
 
 /** 键位目录中的一项；鼠标动作没有 keyCode，用 type 区分。
@@ -306,6 +321,9 @@ object KeyStore {
     private const val K_PANEL_WIDTH = "panel_width_dp"
     private const val K_BLOCK_IME = "block_ime"
     private const val K_PRESETS = "presets"
+    private const val K_MAP_REPEAT = "map_repeat"
+    private const val K_MAP_HOLD = "map_hold"
+    private const val K_MAP_SWEEP = "map_sweep"
 
     private fun sp(ctx: Context) = ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE)
 
@@ -368,7 +386,14 @@ object KeyStore {
                         leftCode = leftCode,
                         rightCode = rightCode,
                         anchorCx = o.optDouble("anchorCx", -1.0).toFloat(),
-                        anchorCy = o.optDouble("anchorCy", -1.0).toFloat()
+                        anchorCy = o.optDouble("anchorCy", -1.0).toFloat(),
+                        mapKind = o.optInt("mapKind", 0).coerceIn(0, 2),
+                        repeatMs = o.optInt("repeatMs", 0).coerceIn(0, 2000),
+                        holdDelayMs = o.optInt("holdDelayMs", 0).coerceIn(0, 3000),
+                        sweepDx = o.optDouble("sweepDx", 0.0).toFloat(),
+                        sweepDy = o.optDouble("sweepDy", 0.0).toFloat(),
+                        sweepMs = o.optInt("sweepMs", 200).coerceIn(40, 3000),
+                        pinchSpanDp = o.optInt("pinchSpanDp", 90).coerceIn(20, 400)
                     )
                 )
             }
@@ -403,9 +428,36 @@ object KeyStore {
                     .put("rightCode", k.rightCode)
                     .put("anchorCx", k.anchorCx.toDouble())
                     .put("anchorCy", k.anchorCy.toDouble())
+                    .put("mapKind", k.mapKind)
+                    .put("repeatMs", k.repeatMs)
+                    .put("holdDelayMs", k.holdDelayMs)
+                    .put("sweepDx", k.sweepDx.toDouble())
+                    .put("sweepDy", k.sweepDy.toDouble())
+                    .put("sweepMs", k.sweepMs)
+                    .put("pinchSpanDp", k.pinchSpanDp)
             )
         }
         return arr
+    }
+
+    // ==================== 触摸映射的全局默认值 ====================
+
+    fun loadMapRepeat(ctx: Context): Int = sp(ctx).getInt(K_MAP_REPEAT, 50).coerceIn(0, 2000)
+
+    fun saveMapRepeat(ctx: Context, v: Int) {
+        sp(ctx).edit().putInt(K_MAP_REPEAT, v.coerceIn(0, 2000)).apply()
+    }
+
+    fun loadMapHold(ctx: Context): Int = sp(ctx).getInt(K_MAP_HOLD, 0).coerceIn(0, 3000)
+
+    fun saveMapHold(ctx: Context, v: Int) {
+        sp(ctx).edit().putInt(K_MAP_HOLD, v.coerceIn(0, 3000)).apply()
+    }
+
+    fun loadMapSweep(ctx: Context): Int = sp(ctx).getInt(K_MAP_SWEEP, 200).coerceIn(40, 3000)
+
+    fun saveMapSweep(ctx: Context, v: Int) {
+        sp(ctx).edit().putInt(K_MAP_SWEEP, v.coerceIn(40, 3000)).apply()
     }
 
     // ==================== 按键预设 ====================

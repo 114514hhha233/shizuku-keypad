@@ -27,6 +27,7 @@ import android.view.ViewConfiguration
 import android.view.ViewTreeObserver
 import android.view.WindowManager
 import android.view.inputmethod.InputMethodManager
+import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.EditText
@@ -1054,10 +1055,15 @@ class KeypadOverlay(private val context: Context) {
                 .setItems(
                     arrayOf(
                         getString(R.string.add_key_normal),
-                        getString(R.string.add_key_macro)
+                        getString(R.string.add_key_macro),
+                        getString(R.string.add_key_map)
                     )
                 ) { _, which ->
-                    if (which == 0) showKeyDialog(null) else promptNewMacroKey()
+                    when (which) {
+                        0 -> showKeyDialog(null)
+                        1 -> promptNewMacroKey()
+                        else -> showMapDialog(null)
+                    }
                 }
         )
     }
@@ -1631,6 +1637,115 @@ class KeypadOverlay(private val context: Context) {
         }
     }
 
+    // ==================== 触摸映射（内置映射） ====================
+
+    /**
+     * 一次按键 → 对屏幕上某个点的触摸。这是所有「映射软件」的核心，
+     * 内置之后就不用去兼容别人：我们本来就是往指定坐标注入手指。
+     *
+     * 目标点存在 anchorCx/anchorCy（屏幕比例），编辑模式下屏幕上的黄色 ✛ 就是它。
+     */
+    private val mapTokens = HashMap<Long, Int>()
+    private val mapPointers = HashMap<Long, Int>()
+    private val mapSecond = HashMap<Long, Int>()
+
+    private fun mapTarget(key: KeyItem): PointF {
+        val cx = if (key.anchorCx in 0f..1f) key.anchorCx else key.cx
+        val cy = if (key.anchorCy in 0f..1f) key.anchorCy else key.cy
+        return PointF((cx * screenW).coerceIn(1f, screenW - 1f), (cy * screenH).coerceIn(1f, screenH - 1f))
+    }
+
+    private fun mapStart(key: KeyItem) {
+        val token = (mapTokens[key.id] ?: 0) + 1
+        mapTokens[key.id] = token
+        worker.execute {
+            // 长按延时：按下后先等，等够了才真点下去；中途松手就取消
+            if (key.holdDelayMs > 0) {
+                var waited = 0
+                while (waited < key.holdDelayMs) {
+                    if (mapTokens[key.id] != token) return@execute
+                    SystemClock.sleep(20)
+                    waited += 20
+                }
+            }
+            when (key.mapKind) {
+                1 -> runMapSweep(key, token)
+                2 -> runMapPinch(key, token)
+                else -> runMapTap(key, token)
+            }
+        }
+    }
+
+    private fun mapStop(key: KeyItem) {
+        mapTokens[key.id] = (mapTokens[key.id] ?: 0) + 1
+        val first = mapPointers.remove(key.id)
+        val second = mapSecond.remove(key.id)
+        worker.execute {
+            second?.let { ShizukuInjector.touchUp(it) }
+            first?.let { ShizukuInjector.touchUp(it) }
+        }
+    }
+
+    /** 点按：按住就保持按下，松手抬起；开了连点就按间隔反复点 */
+    private fun runMapTap(key: KeyItem, token: Int) {
+        val p = mapTarget(key)
+        val first = ShizukuInjector.touchDown(p.x, p.y)
+        mapPointers[key.id] = first
+        if (key.repeatMs <= 0) return
+        var id = first
+        while (mapTokens[key.id] == token) {
+            SystemClock.sleep(key.repeatMs.toLong())
+            if (mapTokens[key.id] != token) break
+            ShizukuInjector.touchUp(id)
+            SystemClock.sleep(10)
+            if (mapTokens[key.id] != token) return
+            id = ShizukuInjector.touchDown(p.x, p.y)
+            mapPointers[key.id] = id
+        }
+    }
+
+    /** 滑动：按下 → 沿位移走完 → 抬起（按住期间只走一次整套） */
+    private fun runMapSweep(key: KeyItem, token: Int) {
+        val p = mapTarget(key)
+        val id = ShizukuInjector.touchDown(p.x, p.y)
+        mapPointers[key.id] = id
+        val ex = (p.x + key.sweepDx * screenW).coerceIn(1f, screenW - 1f)
+        val ey = (p.y + key.sweepDy * screenH).coerceIn(1f, screenH - 1f)
+        val steps = max(6, key.sweepMs / 12)
+        val gap = (key.sweepMs / steps).coerceAtLeast(4)
+        for (i in 1..steps) {
+            if (mapTokens[key.id] != token) break
+            SystemClock.sleep(gap.toLong())
+            ShizukuInjector.touchMove(id, p.x + (ex - p.x) * i / steps, p.y + (ey - p.y) * i / steps)
+        }
+        ShizukuInjector.touchUp(id)
+        mapPointers.remove(key.id)
+    }
+
+    /** 双指缩放：两指从目标点两侧起步，按位移靠拢（负）或张开（正） */
+    private fun runMapPinch(key: KeyItem, token: Int) {
+        val p = mapTarget(key)
+        val half0 = dp(key.pinchSpanDp) / 2f
+        val half1 = (half0 + key.sweepDx * screenW / 2f).coerceAtLeast(dp(8).toFloat())
+        val a = ShizukuInjector.touchDown((p.x - half0).coerceIn(1f, screenW - 1f), p.y)
+        val b = ShizukuInjector.touchDown((p.x + half0).coerceIn(1f, screenW - 1f), p.y)
+        mapPointers[key.id] = a
+        mapSecond[key.id] = b
+        val steps = max(6, key.sweepMs / 12)
+        val gap = (key.sweepMs / steps).coerceAtLeast(4)
+        for (i in 1..steps) {
+            if (mapTokens[key.id] != token) break
+            SystemClock.sleep(gap.toLong())
+            val half = half0 + (half1 - half0) * i / steps
+            ShizukuInjector.touchMove(a, (p.x - half).coerceIn(1f, screenW - 1f), p.y)
+            ShizukuInjector.touchMove(b, (p.x + half).coerceIn(1f, screenW - 1f), p.y)
+        }
+        ShizukuInjector.touchUp(a)
+        ShizukuInjector.touchUp(b)
+        mapPointers.remove(key.id)
+        mapSecond.remove(key.id)
+    }
+
     // ==================== 虚拟摇杆 ====================
 
     /** 一根手指按住摇杆期间的状态 */
@@ -2006,7 +2121,9 @@ class KeypadOverlay(private val context: Context) {
      */
     private fun syncAnchorMarkers() {
         val wanted = if (editMode) {
-            keys.filter { it.type == KeyType.JOYSTICK && it.stickMode == 1 }
+            keys.filter {
+                (it.type == KeyType.JOYSTICK && it.stickMode == 1) || it.type == KeyType.MAP
+            }
         } else {
             emptyList()
         }
@@ -2196,6 +2313,9 @@ class KeypadOverlay(private val context: Context) {
 
             key.type == KeyType.JOYSTICK -> joyStart(key, screenX, screenY)
 
+            // 触摸映射：把这次按键变成对目标点的一次触摸
+            key.type == KeyType.MAP -> mapStart(key)
+
             key.type == KeyType.TOUCH -> {
                 val v = keyViews[key.id] ?: return
                 val p = v.layoutParams as? WindowManager.LayoutParams ?: return
@@ -2289,6 +2409,8 @@ class KeypadOverlay(private val context: Context) {
             key.type == KeyType.KEY -> worker.execute { ShizukuInjector.keyUp(key.keyCode) }
             key.type == KeyType.JOYSTICK -> joyEnd(key)
             key.type == KeyType.TOUCH -> touchKeyUp(key)
+
+            key.type == KeyType.MAP -> mapStop(key)
             key.type == KeyType.MOUSE_LEFT && cloudMouse && click -> finishCloudHold(key)
             key.type.isMouse && click && key.type != KeyType.WHEEL_UP && key.type != KeyType.WHEEL_DOWN -> {
                 injectMouse { doMouseKey(key.type) }
@@ -2986,7 +3108,11 @@ class KeypadOverlay(private val context: Context) {
                         getString(R.string.key_menu_delete)
                     )
                 ) { _, which ->
-                    if (which == 0) showKeyDialog(key) else confirmDelete(key)
+                    if (which == 0) {
+                        if (key.type == KeyType.MAP) showMapDialog(key) else showKeyDialog(key)
+                    } else {
+                        confirmDelete(key)
+                    }
                 }
         )
     }
@@ -3019,6 +3145,142 @@ class KeypadOverlay(private val context: Context) {
         d.setOnDismissListener { if (dialog === d) dialog = null }
         dialog = d
         d.show()
+    }
+
+    /** 新建/编辑一个触摸映射点 */
+    private fun showMapDialog(existing: KeyItem?) {
+        val view = LayoutInflater.from(themeCtx).inflate(R.layout.dialog_map, null)
+        val tvTitle = view.findViewById<TextView>(R.id.tvMapTitle)
+        val etLabel = view.findViewById<EditText>(R.id.etMapLabel)
+        val spKind = view.findViewById<Spinner>(R.id.spMapKind)
+        val tvTarget = view.findViewById<TextView>(R.id.tvMapTarget)
+        val btnPick = view.findViewById<Button>(R.id.btnMapPick)
+        val llTap = view.findViewById<LinearLayout>(R.id.llMapTap)
+        val llSweep = view.findViewById<LinearLayout>(R.id.llMapSweep)
+        val llPinch = view.findViewById<LinearLayout>(R.id.llMapPinch)
+        val etRepeat = view.findViewById<EditText>(R.id.etMapRepeat)
+        val etHold = view.findViewById<EditText>(R.id.etMapHold)
+        val etDx = view.findViewById<EditText>(R.id.etSweepDx)
+        val etDy = view.findViewById<EditText>(R.id.etSweepDy)
+        val etMs = view.findViewById<EditText>(R.id.etSweepMs)
+        val etSpan = view.findViewById<EditText>(R.id.etPinchSpan)
+        val etSize = view.findViewById<EditText>(R.id.etMapSize)
+
+        tvTitle.text = getString(if (existing == null) R.string.map_add_title else R.string.map_edit_title)
+        spKind.adapter = ArrayAdapter(
+            themeCtx,
+            android.R.layout.simple_spinner_dropdown_item,
+            listOf(
+                getString(R.string.map_kind_tap),
+                getString(R.string.map_kind_sweep),
+                getString(R.string.map_kind_pinch)
+            )
+        )
+        spKind.setSelection((existing?.mapKind ?: 0).coerceIn(0, 2))
+
+        var anchorCx = if (existing != null && existing.anchorCx in 0f..1f) existing.anchorCx else 0.5f
+        var anchorCy = if (existing != null && existing.anchorCy in 0f..1f) existing.anchorCy else 0.5f
+        var anchorSet = existing != null && existing.anchorCx in 0f..1f
+
+        tvTarget.text = if (anchorSet) {
+            getString(R.string.map_target_value, (anchorCx * 100).toInt(), (anchorCy * 100).toInt())
+        } else {
+            getString(R.string.map_target_unset)
+        }
+
+        fun renderKind() {
+            val k = spKind.selectedItemPosition
+            llTap.visibility = if (k == 0) View.VISIBLE else View.GONE
+            llSweep.visibility = if (k != 0) View.VISIBLE else View.GONE
+            llPinch.visibility = if (k == 2) View.VISIBLE else View.GONE
+        }
+        renderKind()
+        spKind.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, v: View?, position: Int, id: Long) = renderKind()
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
+        }
+
+        etLabel.setText(existing?.label ?: getString(R.string.map_default_label))
+        etRepeat.setText((existing?.repeatMs ?: KeyStore.loadMapRepeat(context)).toString())
+        etHold.setText((existing?.holdDelayMs ?: KeyStore.loadMapHold(context)).toString())
+        etDx.setText(((existing?.sweepDx ?: 0.2f) * 100).roundToInt().toString())
+        etDy.setText(((existing?.sweepDy ?: 0f) * 100).roundToInt().toString())
+        etMs.setText((existing?.sweepMs ?: KeyStore.loadMapSweep(context)).toString())
+        etSpan.setText((existing?.pinchSpanDp ?: 90).toString())
+        etSize.setText((existing?.sizeDp ?: 56).toString())
+
+        var created = false
+        fun commit(): KeyItem {
+            val kind = spKind.selectedItemPosition.coerceIn(0, 2)
+            val repeat = etRepeat.text.toString().trim().toIntOrNull()?.coerceIn(0, 2000) ?: 0
+            val hold = etHold.text.toString().trim().toIntOrNull()?.coerceIn(0, 3000) ?: 0
+            val dx = ((etDx.text.toString().trim().toFloatOrNull() ?: 0f) / 100f).coerceIn(-1.5f, 1.5f)
+            val dy = ((etDy.text.toString().trim().toFloatOrNull() ?: 0f) / 100f).coerceIn(-1.5f, 1.5f)
+            val ms = etMs.text.toString().trim().toIntOrNull()?.coerceIn(40, 3000) ?: 200
+            val span = etSpan.text.toString().trim().toIntOrNull()?.coerceIn(20, 400) ?: 90
+            val size = etSize.text.toString().trim().toIntOrNull()?.coerceIn(40, 120) ?: 56
+            val label = etLabel.text.toString().trim().ifBlank { getString(R.string.map_default_label) }
+            val key = existing ?: KeyItem(
+                id = SystemClock.uptimeMillis(),
+                cx = 0.88f,
+                cy = 0.30f,
+                label = label,
+                keyCode = 0,
+                type = KeyType.MAP,
+                shape = 0,
+                sizeDp = size
+            )
+            key.label = label
+            key.type = KeyType.MAP
+            key.mapKind = kind
+            key.repeatMs = repeat
+            key.holdDelayMs = hold
+            key.sweepDx = dx
+            key.sweepDy = dy
+            key.sweepMs = ms
+            key.pinchSpanDp = span
+            key.sizeDp = size
+            key.anchorCx = anchorCx
+            key.anchorCy = anchorCy
+            if (existing == null && !created) {
+                keys.add(key)
+                created = true
+            }
+            return key
+        }
+
+        // 去屏幕上拖 ✛：先落盘，再进编辑模式，标记点就出来了
+        btnPick.setOnClickListener {
+            val key = commit()
+            KeyStore.saveKeys(context, keys)
+            if (existing == null) {
+                addKeyWindow(key)
+                syncAnchorMarkers()
+            } else {
+                reloadLayout()
+            }
+            if (!editMode) toggleEdit() else syncAnchorMarkers()
+            dialog?.dismiss()
+            toast(getString(R.string.toast_map_pick))
+        }
+
+        showDialog(
+            AlertDialog.Builder(themeCtx)
+                .setView(view)
+                .setPositiveButton(R.string.action_save) { _, _ ->
+                    val key = commit()
+                    KeyStore.saveKeys(context, keys)
+                    if (existing == null) {
+                        addKeyWindow(key)
+                        syncAnchorMarkers()
+                    } else {
+                        reloadLayout()
+                        syncAnchorMarkers()
+                    }
+                    toast(getString(R.string.toast_map_saved))
+                }
+                .setNegativeButton(R.string.action_cancel, null)
+        )
     }
 
     private fun showKeyDialog(existing: KeyItem?) {

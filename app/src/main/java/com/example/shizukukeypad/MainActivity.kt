@@ -120,6 +120,7 @@ class MainActivity : Activity() {
         setupAlphaSlider()
         setupMouseGainSlider()
         setupTouchGainSlider()
+        setupMapSliders()
         setupMouseOutput()
         setupBlockImeSwitch()
         setupPresetButtons()
@@ -271,6 +272,47 @@ class MainActivity : Activity() {
             label.text = getString(R.string.alpha_label, v)
             KeyStore.saveAlpha(this@MainActivity, v)
             OverlayService.current?.setKeyAlpha(v)
+        }
+    }
+
+
+    /** 触摸映射的全局默认值：新建映射点时套用，改完即时生效（下次打开对话框读取） */
+    private fun setupMapSliders() {
+        val repeat = findViewById<Slider>(R.id.seekMapRepeat)
+        val repeatLabel = findViewById<TextView>(R.id.tvMapRepeat)
+        val hold = findViewById<Slider>(R.id.seekMapHold)
+        val holdLabel = findViewById<TextView>(R.id.tvMapHold)
+        val sweep = findViewById<Slider>(R.id.seekMapSweep)
+        val sweepLabel = findViewById<TextView>(R.id.tvMapSweep)
+
+        val r = KeyStore.loadMapRepeat(this)
+        repeat.value = r.toFloat()
+        repeatLabel.text = getString(R.string.map_repeat_value, r)
+        repeat.addOnChangeListener { _, value, fromUser ->
+            if (!fromUser) return@addOnChangeListener
+            val v = value.roundToInt()
+            repeatLabel.text = getString(R.string.map_repeat_value, v)
+            KeyStore.saveMapRepeat(this@MainActivity, v)
+        }
+
+        val h = KeyStore.loadMapHold(this)
+        hold.value = h.toFloat()
+        holdLabel.text = getString(R.string.map_hold_value, h)
+        hold.addOnChangeListener { _, value, fromUser ->
+            if (!fromUser) return@addOnChangeListener
+            val v = value.roundToInt()
+            holdLabel.text = getString(R.string.map_hold_value, v)
+            KeyStore.saveMapHold(this@MainActivity, v)
+        }
+
+        val sw = KeyStore.loadMapSweep(this)
+        sweep.value = sw.toFloat()
+        sweepLabel.text = getString(R.string.map_sweep_value, sw)
+        sweep.addOnChangeListener { _, value, fromUser ->
+            if (!fromUser) return@addOnChangeListener
+            val v = value.roundToInt()
+            sweepLabel.text = getString(R.string.map_sweep_value, v)
+            KeyStore.saveMapSweep(this@MainActivity, v)
         }
     }
 
