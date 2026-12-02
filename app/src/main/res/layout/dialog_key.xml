@@ -272,6 +272,63 @@
                 android:layout_width="match_parent"
                 android:layout_height="44dp" />
 
+            <!-- 摇杆从哪来：屏幕手指 / 手柄摇杆 -->
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:layout_marginBottom="6dp"
+                android:letterSpacing="0.06"
+                android:text="@string/dialog_stick_src_section"
+                android:textColor="#7C8AA0"
+                android:textSize="11sp" />
+
+            <Spinner
+                android:id="@+id/spinnerStickSrc"
+                android:layout_width="match_parent"
+                android:layout_height="44dp" />
+
+            <LinearLayout
+                android:id="@+id/llJoyAxis"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:layout_marginBottom="6dp"
+                    android:letterSpacing="0.06"
+                    android:text="@string/dialog_joy_axis_section"
+                    android:textColor="#7C8AA0"
+                    android:textSize="11sp" />
+
+                <Spinner
+                    android:id="@+id/spinnerJoyAxis"
+                    android:layout_width="match_parent"
+                    android:layout_height="44dp" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:text="@string/dialog_deadzone_label"
+                    android:textColor="#3C4759"
+                    android:textSize="12sp" />
+
+                <EditText
+                    android:id="@+id/etDeadzone"
+                    android:layout_width="match_parent"
+                    android:layout_height="46dp"
+                    android:hint="@string/dialog_deadzone_hint"
+                    android:inputType="number"
+                    android:maxLines="1"
+                    android:textColor="#111827"
+                    android:textSize="15sp" />
+            </LinearLayout>
+
             <!-- 鼠标模式下：按住时注入什么（左键 / 右键 / 中键 / 自定义键值） -->
             <LinearLayout
                 android:id="@+id/llMouseHold"

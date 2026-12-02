@@ -86,7 +86,13 @@ data class KeyItem(
     /** 绑定时用的设备名，只用于显示（同一个键在不同设备上含义可能不同） */
     var bindDevice: String = "",
     /** 绑了物理键之后，浮层上还要不要显示这个按钮 */
-    var showWidget: Boolean = true
+    var showWidget: Boolean = true,
+    /** 摇杆输入源：0 = 屏幕手指，1 = 手柄摇杆 */
+    var stickSrc: Int = 0,
+    /** 手柄哪根杆：0 左摇杆，1 右摇杆，2 十字键 */
+    var joyAxis: Int = 0,
+    /** 摇杆死区（百分比） */
+    var deadzone: Int = 15
 )
 
 /** 键位目录中的一项；鼠标动作没有 keyCode，用 type 区分。
@@ -405,7 +411,10 @@ object KeyStore {
                         pinchSpanDp = o.optInt("pinchSpanDp", 90).coerceIn(20, 400),
                         bindKey = o.optString("bindKey", ""),
                         bindDevice = o.optString("bindDevice", ""),
-                        showWidget = o.optBoolean("showWidget", true)
+                        showWidget = o.optBoolean("showWidget", true),
+                        stickSrc = o.optInt("stickSrc", 0).coerceIn(0, 1),
+                        joyAxis = o.optInt("joyAxis", 0).coerceIn(0, 2),
+                        deadzone = o.optInt("deadzone", 15).coerceIn(0, 80)
                     )
                 )
             }
@@ -450,6 +459,9 @@ object KeyStore {
                     .put("bindKey", k.bindKey)
                     .put("bindDevice", k.bindDevice)
                     .put("showWidget", k.showWidget)
+                    .put("stickSrc", k.stickSrc)
+                    .put("joyAxis", k.joyAxis)
+                    .put("deadzone", k.deadzone)
             )
         }
         return arr

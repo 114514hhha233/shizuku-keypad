@@ -406,4 +406,13 @@
     <string name="map_bind_devices_none">No keyboard / gamepad detected yet (plug it in, then reopen this dialog)</string>
     <string name="toast_map_bind_wait">Now press a key on your keyboard or gamepad</string>
     <string name="toast_map_bind_ok">Bound to %1$s</string>
+    <string name="dialog_stick_src_section">Stick input</string>
+    <string name="dialog_stick_src_option_finger">On-screen finger (touch the pad)</string>
+    <string name="dialog_stick_src_option_pad">Gamepad stick</string>
+    <string name="dialog_joy_axis_section">Which stick</string>
+    <string name="dialog_joy_axis_option_left">Left stick</string>
+    <string name="dialog_joy_axis_option_right">Right stick</string>
+    <string name="dialog_joy_axis_option_hat">D-pad</string>
+    <string name="dialog_deadzone_label">Dead zone (%)</string>
+    <string name="dialog_deadzone_hint">e.g. 15</string>
 </resources>

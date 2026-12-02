@@ -407,4 +407,13 @@
     <string name="map_bind_devices_none">暂未发现键盘 / 手柄（插上后再打开这个对话框）</string>
     <string name="toast_map_bind_wait">现在按一下键盘或手柄上的键</string>
     <string name="toast_map_bind_ok">已绑定：%1$s</string>
+    <string name="dialog_stick_src_section">摇杆输入</string>
+    <string name="dialog_stick_src_option_finger">屏幕手指（按在盘面上）</string>
+    <string name="dialog_stick_src_option_pad">手柄摇杆</string>
+    <string name="dialog_joy_axis_section">用哪根杆</string>
+    <string name="dialog_joy_axis_option_left">左摇杆</string>
+    <string name="dialog_joy_axis_option_right">右摇杆</string>
+    <string name="dialog_joy_axis_option_hat">十字键</string>
+    <string name="dialog_deadzone_label">死区（百分比）</string>
+    <string name="dialog_deadzone_hint">例如 15</string>
 </resources>

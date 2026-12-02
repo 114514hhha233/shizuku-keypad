@@ -23,6 +23,14 @@ object EvdevInput {
     @Volatile
     var listener: Listener? = null
 
+    /** 摇杆/十字键的模拟轴：code 是 ABS_X / ABS_RY / ABS_HAT0X 这类，value 已归一化到 -1..1 */
+    fun interface AxisListener {
+        fun onAxis(path: String, device: String, code: String, value: Float)
+    }
+
+    @Volatile
+    var axisListener: AxisListener? = null
+
     /** 学习态：用户在对话框里点「按一下要绑的键」，这里收到第一个按下的键 */
     @Volatile
     var capture: Listener? = null
@@ -76,7 +84,12 @@ object EvdevInput {
     private const val KIND_KEYBOARD = 1
     private const val KIND_GAMEPAD = 2
 
-    private class Dev(val path: String, val name: String, val kind: Int)
+    private class Dev(
+        val path: String,
+        val name: String,
+        val kind: Int,
+        val axes: Map<String, Pair<Float, Float>> = emptyMap()
+    )
 
     /** 以 shell 身份启动进程。Shizuku.newProcess 是私有方法，只能反射调用。 */
     private fun shellProcess(cmd: String): Process {
@@ -110,6 +123,18 @@ object EvdevInput {
         "BTN_GAMEPAD", "BTN_SOUTH", "BTN_A", "BTN_TRIGGER", "BTN_TRIGGER_HAPPY1", "BTN_THUMBL"
     )
 
+    /** `ABS_X : value 0, min -32768, max 32767, ...` → 名字与取值范围 */
+    private val absRe =
+        Regex("""(ABS_[A-Z0-9_]+)\s*:\s*value\s+-?\d+,\s*min\s+(-?\d+),\s*max\s+(-?\d+)""")
+
+    private fun parseAxes(raw: String): Map<String, Pair<Float, Float>> {
+        val out = HashMap<String, Pair<Float, Float>>()
+        absRe.findAll(raw).forEach { m ->
+            out[m.groupValues[1]] = m.groupValues[2].toFloat() to m.groupValues[3].toFloat()
+        }
+        return out
+    }
+
     private fun parseDevices(text: String): List<Dev> {
         val out = ArrayList<Dev>()
         val blocks = text.split("add device")
@@ -138,11 +163,17 @@ object EvdevInput {
             val keySet = tokens.toSet()
             if (keySet.isEmpty()) continue
             val isPad = keySet.any { it in padKeys }
+            val axes = parseAxes(raw)
+            val hasStick = axes.containsKey("ABS_X") || axes.containsKey("ABS_RX") ||
+                axes.containsKey("ABS_HAT0X")
             when {
-                isPad -> out.add(Dev(path, name, KIND_GAMEPAD))
+                isPad -> out.add(Dev(path, name, KIND_GAMEPAD, axes))
+                // 有摇杆轴的也当手柄收（有些国产手柄不报 BTN_GAMEPAD）
+                hasStick && !keySet.contains("BTN_TOUCH") ->
+                    out.add(Dev(path, name, KIND_GAMEPAD, axes))
                 // 只有 BTN_TOUCH 的是触摸屏，跳过
                 keySet.any { it.startsWith("KEY_") } && keySet.size >= 4 ->
-                    out.add(Dev(path, name, KIND_KEYBOARD))
+                    out.add(Dev(path, name, KIND_KEYBOARD, axes))
                 else -> Unit
             }
         }
@@ -175,9 +206,22 @@ object EvdevInput {
                     continue
                 }
                 val m = lineRe.find(line) ?: continue
-                if (m.groupValues[2] != "EV_KEY") continue
                 val path = m.groupValues[1]
                 val dev = devs.firstOrNull { it.path == path } ?: continue
+                if (m.groupValues[2] == "EV_ABS") {
+                    val code = m.groupValues[3]
+                    if (!code.startsWith("ABS_")) continue
+                    val rawV = m.groupValues[5].toLong(16).toInt()
+                    val range = dev.axes[code]
+                    val norm = if (range != null && range.second > range.first) {
+                        ((rawV - range.first) / (range.second - range.first)) * 2f - 1f
+                    } else {
+                        rawV.toFloat().coerceIn(-1f, 1f)
+                    }
+                    runCatching { axisListener?.onAxis(path, dev.name, code, norm.coerceIn(-1f, 1f)) }
+                    continue
+                }
+                if (m.groupValues[2] != "EV_KEY") continue
                 val key = m.groupValues[3]
                 val token = m.groupValues[4]
                 val down = when (token) {

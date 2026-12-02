@@ -2040,6 +2040,10 @@ class KeypadOverlay(private val context: Context) {
 
     /** 退出、切层、隐藏时兜底释放所有摇杆 */
     private fun releaseAllJoysticks() {
+        synchronized(padLookLock) {
+            padLookTokens.clear()
+            padLookVec.clear()
+        }
         val snapshot = synchronized(joyLock) { joyStates.entries.map { it.key to it.value } }
         synchronized(joyLock) { joyStates.clear() }
         if (snapshot.isEmpty()) return
@@ -2572,15 +2576,20 @@ class KeypadOverlay(private val context: Context) {
 
     private fun refreshEvdev() {
         // 物理键（键盘/手柄）触发：只要有一个键绑了物理键，这条通道就得跑着
-        val needInput = keys.any { it.bindKey.isNotEmpty() }
+        val needInput = keys.any { it.bindKey.isNotEmpty() } ||
+            keys.any { it.type == KeyType.JOYSTICK && it.stickSrc == 1 }
         if (needInput) {
             EvdevInput.status = null
             EvdevInput.listener = EvdevInput.Listener { _, device, key, down ->
                 onInputKey(device, key, down)
             }
+            EvdevInput.axisListener = EvdevInput.AxisListener { _, _, code, value ->
+                onInputAxis(code, value)
+            }
             EvdevInput.start()
         } else {
             EvdevInput.listener = null
+            EvdevInput.axisListener = null
             EvdevInput.stop()
         }
 
@@ -2629,6 +2638,125 @@ class KeypadOverlay(private val context: Context) {
                     if (bindHeld.remove(k.id)) releaseKey(k)
                 }
             }
+        }
+    }
+
+    // ==================== 手柄摇杆（模拟轴） ====================
+
+    /** 每根杆的最新归一化值：0 左 / 1 右 / 2 十字 */
+    private val padVec = HashMap<Int, FloatArray>()
+    private val padLookLock = Any()
+    private val padLookTokens = HashMap<Long, Int>()
+    private val padLookVec = HashMap<Long, FloatArray>()
+    private val padNeutralToken = HashMap<Long, Int>()
+
+    private fun onInputAxis(code: String, value: Float) {
+        val group = when (code) {
+            "ABS_X", "ABS_Y" -> 0
+            "ABS_RX", "ABS_RY" -> 1
+            else -> 2
+        }
+        val isX = code == "ABS_X" || code == "ABS_RX" || code == "ABS_HAT0X"
+        ui.post {
+            val arr = padVec.getOrPut(group) { floatArrayOf(0f, 0f) }
+            if (isX) arr[0] = value else arr[1] = value
+            padStickApply(group)
+        }
+    }
+
+    private fun padStickApply(group: Int) {
+        val arr = padVec[group] ?: return
+        val targets = keys.filter {
+            it.type == KeyType.JOYSTICK && it.stickSrc == 1 && it.joyAxis == group
+        }
+        if (targets.isEmpty()) return
+        val rawX = arr[0]
+        val rawY = arr[1]
+        val len = hypot(rawX, rawY)
+        targets.forEach { key ->
+            val dz = key.deadzone.coerceIn(0, 80) / 100f
+            val mag = if (len <= dz || len <= 0.0001f) 0f else ((len - dz) / (1f - dz)).coerceIn(0f, 1f)
+            val nx = if (len > 0.0001f) rawX / len else 0f
+            val ny = if (len > 0.0001f) rawY / len else 0f
+            padDrive(key, nx * mag, ny * mag)
+        }
+    }
+
+    /** 手柄摇杆 → 摇杆按键，按摇杆自己的输出方式分发 */
+    private fun padDrive(key: KeyItem, vx: Float, vy: Float) {
+        val travel = (keySize(key) / 2f - dp(6)).coerceAtLeast(dp(12).toFloat())
+        (keyViews[key.id] as? JoystickPad)?.setVector(vx * travel, vy * travel)
+        when (key.stickMode) {
+            0 -> {
+                val st = synchronized(joyLock) { joyStates[key.id] } ?: JoyState().also {
+                    val a = joyAnchor(key)
+                    it.anchorX = a.x
+                    it.anchorY = a.y
+                    synchronized(joyLock) { joyStates[key.id] = it }
+                }
+                joyApplyCodes(st, joyDirection(key, vx * travel, vy * travel, travel))
+            }
+
+            2 -> padDriveMouse(key, vx, vy)
+
+            else -> padDriveTouch(key, vx, vy)
+        }
+    }
+
+    /** 触摸模式：输出点跟摇杆量走，回中后停 400ms 再松手，避免手一直按着占住手势 */
+    private fun padDriveTouch(key: KeyItem, vx: Float, vy: Float) {
+        val travel = (keySize(key) / 2f - dp(6)).coerceAtLeast(dp(12).toFloat())
+        if (vx == 0f && vy == 0f) {
+            val st = synchronized(joyLock) { joyStates[key.id] } ?: return
+            queueJoyTouchMove(st, st.anchorX, st.anchorY)
+            val token = (padNeutralToken[key.id] ?: 0) + 1
+            padNeutralToken[key.id] = token
+            ui.postDelayed({
+                if (padNeutralToken[key.id] == token) {
+                    padNeutralToken[key.id] = token + 1
+                    joyEnd(key)
+                }
+            }, 400)
+            return
+        }
+        padNeutralToken[key.id] = (padNeutralToken[key.id] ?: 0) + 1
+        var st = synchronized(joyLock) { joyStates[key.id] }
+        if (st == null) {
+            joyStart(key, Float.NaN, Float.NaN)
+            st = synchronized(joyLock) { joyStates[key.id] }
+        }
+        val s = st ?: return
+        queueJoyTouchMove(s, s.anchorX + vx * travel, s.anchorY + vy * travel)
+    }
+
+    /** 鼠标模式（视角）：摇杆量变成持续的光标位移，30Hz 左右，回中就停 */
+    private fun padDriveMouse(key: KeyItem, vx: Float, vy: Float) {
+        synchronized(padLookLock) {
+            padLookVec[key.id] = floatArrayOf(vx, vy)
+            if (padLookTokens.containsKey(key.id)) return
+            val token = (padLookTokens[key.id] ?: 0) + 1
+            padLookTokens[key.id] = token
+        }
+        joyWorker.execute {
+            val step = (min(screenW, screenH) / 55f).coerceAtLeast(4f) * mouseGain
+            while (true) {
+                val tok = synchronized(padLookLock) { padLookTokens[key.id] }
+                val v = synchronized(padLookLock) { padLookVec[key.id] }
+                if (tok == null || v == null || (abs(v[0]) < 0.01f && abs(v[1]) < 0.01f)) break
+                synchronized(padLock) {
+                    mouseX = (mouseX + v[0] * step).coerceIn(0f, (screenW - 1).toFloat())
+                    mouseY = (mouseY + v[1] * step).coerceIn(0f, (screenH - 1).toFloat())
+                }
+                if (mouseOn) {
+                    onMouseMoved()
+                } else {
+                    val bx = mouseX
+                    val by = mouseY
+                    ShizukuInjector.mouseMove(bx, by)
+                }
+                SystemClock.sleep(16)
+            }
+            synchronized(padLookLock) { padLookTokens.remove(key.id) }
         }
     }
 
@@ -3457,6 +3585,43 @@ class KeypadOverlay(private val context: Context) {
         if ((existing?.mouseHoldCode ?: 0) > 0) {
             etMouseHoldCode.setText(existing!!.mouseHoldCode.toString())
         }
+        // 摇杆从哪来：屏幕手指 / 手柄摇杆
+        val spinnerStickSrc = view.findViewById<Spinner>(R.id.spinnerStickSrc)
+        val llJoyAxis = view.findViewById<LinearLayout>(R.id.llJoyAxis)
+        val spinnerJoyAxis = view.findViewById<Spinner>(R.id.spinnerJoyAxis)
+        val etDeadzone = view.findViewById<EditText>(R.id.etDeadzone)
+        spinnerStickSrc.adapter = ArrayAdapter(
+            themeCtx,
+            android.R.layout.simple_spinner_dropdown_item,
+            listOf(
+                getString(R.string.dialog_stick_src_option_finger),
+                getString(R.string.dialog_stick_src_option_pad)
+            )
+        )
+        spinnerStickSrc.setSelection((existing?.stickSrc ?: 0).coerceIn(0, 1))
+        spinnerJoyAxis.adapter = ArrayAdapter(
+            themeCtx,
+            android.R.layout.simple_spinner_dropdown_item,
+            listOf(
+                getString(R.string.dialog_joy_axis_option_left),
+                getString(R.string.dialog_joy_axis_option_right),
+                getString(R.string.dialog_joy_axis_option_hat)
+            )
+        )
+        spinnerJoyAxis.setSelection((existing?.joyAxis ?: 0).coerceIn(0, 2))
+        etDeadzone.setText((existing?.deadzone ?: 15).toString())
+
+        fun syncPadAxisVisibility() {
+            llJoyAxis.visibility =
+                if (spinnerStickSrc.selectedItemPosition == 1) View.VISIBLE else View.GONE
+        }
+        syncPadAxisVisibility()
+        spinnerStickSrc.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, v: View?, position: Int, id: Long) =
+                syncPadAxisVisibility()
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
+        }
+
         fun syncMouseHoldVisibility() {
             val mouseMode = spinnerStickMode.selectedItemPosition == 2
             llMouseHold.visibility = if (mouseMode) View.VISIBLE else View.GONE
@@ -3633,6 +3798,10 @@ class KeypadOverlay(private val context: Context) {
                             switchable = switchable,
                             latch = latchFlag,
                             stickMode = stickMode,
+                            stickSrc = spinnerStickSrc.selectedItemPosition.coerceIn(0, 1),
+                            joyAxis = spinnerJoyAxis.selectedItemPosition.coerceIn(0, 2),
+                            deadzone = etDeadzone.text.toString().trim().toIntOrNull()
+                                ?.coerceIn(0, 80) ?: 15,
                             mouseHold = spinnerMouseHold.selectedItemPosition.coerceIn(0, 3),
                             mouseHoldCode = etMouseHoldCode.text.toString().trim()
                                 .toIntOrNull()?.takeIf { it in 1..400 } ?: 0,
@@ -3670,6 +3839,10 @@ class KeypadOverlay(private val context: Context) {
                         existing.switchable = switchable
                         existing.latch = latchFlag
                         existing.stickMode = stickMode
+                        existing.stickSrc = spinnerStickSrc.selectedItemPosition.coerceIn(0, 1)
+                        existing.joyAxis = spinnerJoyAxis.selectedItemPosition.coerceIn(0, 2)
+                        existing.deadzone = etDeadzone.text.toString().trim().toIntOrNull()
+                            ?.coerceIn(0, 80) ?: 15
                         existing.mouseHold = spinnerMouseHold.selectedItemPosition.coerceIn(0, 3)
                         existing.mouseHoldCode = etMouseHoldCode.text.toString().trim()
                             .toIntOrNull()?.takeIf { it in 1..400 } ?: 0

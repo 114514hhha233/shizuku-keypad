@@ -250,7 +250,10 @@ object ShizukuInjector {
             gestureDownTime = SystemClock.uptimeMillis()
             nextPointerId = 0
         }
-        val id = nextPointerId++
+        // 回收最小空闲 id：连点（抬起→再按下）会不停地取新 id，一路涨上去会被系统按
+        // pointerId 上限丢掉，表现为"点几十下之后就不响应了"。
+        var id = 0
+        while (id < 16 && activePointers.containsKey(id)) id++
         activePointers[id] = floatArrayOf(x, y)
         val index = activePointers.size - 1
         val action = if (index == 0) {
