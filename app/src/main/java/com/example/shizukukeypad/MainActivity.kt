@@ -123,7 +123,6 @@ class MainActivity : Activity() {
         setupMouseOutput()
         setupBlockImeSwitch()
         setupPresetButtons()
-        setupAccordion()
 
         requestNotificationPermission()
         if (!OverlayService.overlayShowing) ImeGuard.recoverIfNeeded(this)
@@ -307,17 +306,16 @@ class MainActivity : Activity() {
     }
 
     /**
-     * 鼠标输出方式：一个选项决定坐标怎么算、注入怎么发，不再让用户去组合两个开关。
-     * 0 = 直通   1 = 相对(默认)   2 = 触摸板(模拟器)
+     * 鼠标输出方式：0 直通 / 1 相对 / 2 触摸板。
+     * 「目标自带触控板」原来是独立的第 4 档，现在并成触摸板档上的一个开关。
      */
     private fun setupMouseOutput() {
         val group = findViewById<RadioGroup>(R.id.radioMouseOutput) ?: return
-        val saved = KeyStore.loadMouseOutput(this).coerceIn(0, 3)
+        val saved = KeyStore.loadMouseOutput(this).coerceIn(0, 2)
         group.check(
             when (saved) {
                 0 -> R.id.rbOutDirect
                 2 -> R.id.rbOutTouch
-                3 -> R.id.rbOutNative
                 else -> R.id.rbOutRelative
             }
         )
@@ -325,7 +323,6 @@ class MainActivity : Activity() {
             val mode = when (checkedId) {
                 R.id.rbOutDirect -> 0
                 R.id.rbOutTouch -> 2
-                R.id.rbOutNative -> 3
                 else -> 1
             }
             KeyStore.saveMouseOutput(this@MainActivity, mode)
@@ -336,6 +333,19 @@ class MainActivity : Activity() {
         }
         findViewById<Slider>(R.id.seekMouseGain).isEnabled = saved != 0
         applyTouchGainVisible(saved)
+
+        val swNative = findViewById<MaterialSwitch>(R.id.swNativePad)
+        swNative.isChecked = KeyStore.loadNativePad(this)
+        swNative.setOnCheckedChangeListener { _, checked ->
+            KeyStore.saveNativePad(this@MainActivity, checked)
+            if (OverlayService.overlayShowing) {
+                OverlayService.current?.setNativePad(checked)
+            } else {
+                toast(getString(
+                    if (checked) R.string.toast_native_pad_on else R.string.toast_native_pad_off
+                ))
+            }
+        }
     }
 
     /** 云游戏鼠标：坐标直通 + 左键长按按住。开着时灵敏度滑条不再起作用 */
@@ -414,36 +424,7 @@ class MainActivity : Activity() {
         val visible = if (mode == 2) View.VISIBLE else View.GONE
         findViewById<View>(R.id.tvTouchGain)?.visibility = visible
         findViewById<View>(R.id.seekTouchGain)?.visibility = visible
-    }
-
-    /**
-     * 主页卡片折叠：点标题收放，「功能太杂」的问题就靠这个解决。
-     * 展开状态存在本地，下次进来还是上次的样子。
-     */
-    private fun setupAccordion() {
-        val list = findViewById<android.widget.LinearLayout>(R.id.sectionList) ?: return
-        val prefs = getSharedPreferences("keypad", MODE_PRIVATE)
-        for (i in 0 until list.childCount) {
-            val card = list.getChildAt(i) as? com.google.android.material.card.MaterialCardView ?: continue
-            if (card.id == R.id.btnHelp) continue
-            val inner = card.getChildAt(0) as? android.widget.LinearLayout ?: continue
-            val title = inner.getChildAt(0) as? TextView ?: continue
-            val base = title.text.toString()
-            val key = "sec_open_" + base.hashCode()
-            var open = prefs.getBoolean(key, i <= 1)
-            fun apply(openNow: Boolean) {
-                for (j in 1 until inner.childCount) {
-                    inner.getChildAt(j).visibility = if (openNow) View.VISIBLE else View.GONE
-                }
-                title.text = base + if (openNow) "   ▾" else "   ▸"
-            }
-            apply(open)
-            title.setOnClickListener {
-                open = !open
-                prefs.edit().putBoolean(key, open).apply()
-                apply(open)
-            }
-        }
+        findViewById<View>(R.id.rowNativePad)?.visibility = visible
     }
 
     private fun setupPresetButtons() {

@@ -44,7 +44,6 @@
     <string name="mouse_output_relative">相对鼠标（默认）· 普通应用、桌面</string>
     <string name="mouse_output_direct">直通 · 手指在哪光标就在哪，全屏都能拖</string>
     <string name="mouse_output_touch">触摸板 · 安卓 PC 模拟器（自带光标的那种）</string>
-    <string name="mouse_output_native">原生触摸板 · 交给模拟器自己的触控板，我们只发按键</string>
     <string name="touch_gain_label_default">触摸档灵敏度（模拟器）：100%</string>
     <string name="block_ime">拦截系统输入法</string>
     <string name="block_ime_desc">开：显示虚拟按键期间用内置空输入法顶替，避免系统键盘弹出遮挡、字母被转成中文\n隐藏按键或退出应用时自动恢复原输入法\n需要 Shizuku 授权</string>
@@ -343,4 +342,8 @@
     <string name="macro_group_symbols">符号</string>
     <string name="macro_group_numpad">小键盘</string>
     <string name="macro_group_other">其它（Ins、Home、PgUp…）</string>
+    <string name="mouse_native_pad">目标自带触控板</string>
+    <string name="mouse_native_pad_desc">只对「触摸板」这一档有效。打开：完全不注入触摸、只发按键；适合盖世游戏这种自己搬光标、只把手指位移当鼠标位移的模拟器。</string>
+    <string name="toast_native_pad_on">已交给目标自己的触控板，只发按键</string>
+    <string name="toast_native_pad_off">已恢复注入触摸</string>
 </resources>

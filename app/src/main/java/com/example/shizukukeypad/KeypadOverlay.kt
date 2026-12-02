@@ -516,13 +516,17 @@ class KeypadOverlay(private val context: Context) {
      */
     private var nativePad = false
 
+    /** 当前输出档（0 直通 / 1 相对 / 2 触摸板），「目标自带触控板」是 2 档上的开关 */
+    private var outputMode = 1
+
     /**
-     * 鼠标输出方式（主页四选一）：0 直通 / 1 相对 / 2 触摸板（注入手指）/ 3 原生触摸板（不接管触摸）。
-     * 一个选项同时决定「光标坐标怎么算」和「位移事件怎么发」，不用再组合两个开关。
+     * 鼠标输出方式（主页三选一）：0 直通 / 1 相对 / 2 触摸板（注入手指）。
+     * 触摸板档上再挂一个「目标自带触控板」开关：勾上就不接管触摸、只发按键（盖世游戏那类目标）。
      */
     fun setMouseOutput(mode: Int) {
-        val m = mode.coerceIn(0, 3)
-        nativePad = m == 3
+        val m = mode.coerceIn(0, 2)
+        outputMode = m
+        nativePad = m == 2 && KeyStore.loadNativePad(context)
         KeyStore.saveMouseOutput(context, m)
         when (m) {
             0 -> {
@@ -533,14 +537,15 @@ class KeypadOverlay(private val context: Context) {
                 ShizukuInjector.moveMode = ShizukuInjector.MOVE_HOVER_REL
                 applyOutputFlags(cloud = false, relative = true)
             }
-            2 -> {
-                ShizukuInjector.moveMode = ShizukuInjector.MOVE_TOUCH_DRAG
-                applyOutputFlags(cloud = false, relative = false)
-            }
             else -> {
-                // 原生档只是一个普通鼠标：按键要按真鼠标的方式发，位移一概不发
-                ShizukuInjector.moveMode = ShizukuInjector.MOVE_HOVER_REL
-                applyOutputFlags(cloud = false, relative = true)
+                if (nativePad) {
+                    // 交接给目标自己的触控板：按键按真鼠标的方式发，位移一概不发
+                    ShizukuInjector.moveMode = ShizukuInjector.MOVE_HOVER_REL
+                    applyOutputFlags(cloud = false, relative = true)
+                } else {
+                    ShizukuInjector.moveMode = ShizukuInjector.MOVE_TOUCH_DRAG
+                    applyOutputFlags(cloud = false, relative = false)
+                }
             }
         }
         if (mouseOn) {
@@ -551,6 +556,22 @@ class KeypadOverlay(private val context: Context) {
         MouseEngine.setTarget(mouseX, mouseY)
         applyCursorVisibility()
         toast(getString(R.string.toast_move_mode, ShizukuInjector.moveModeName()))
+    }
+
+    /** 触摸板档上的「目标自带触控板」开关：勾上就完全不碰触摸，只发按键 */
+    fun setNativePad(on: Boolean) {
+        KeyStore.saveNativePad(context, on)
+        val next = outputMode == 2 && on
+        if (next == nativePad) return
+        nativePad = next
+        if (mouseOn) {
+            if (nativePad) removeDragLayer() else buildDragLayer()
+        }
+        applyCursorVisibility()
+        applyPadTouchability()
+        ShizukuInjector.resetRelativeAnchor()
+        MouseEngine.invalidatePosition()
+        toast(getString(if (next) R.string.toast_native_pad_on else R.string.toast_native_pad_off))
     }
 
     private fun applyOutputFlags(cloud: Boolean, relative: Boolean) {
