@@ -30,6 +30,7 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -1534,7 +1535,7 @@ class KeypadOverlay(private val context: Context) {
         }
         runCatching { wm.addView(v, p) }
         keyViews[key.id] = v
-        if (allKeysOff) v.visibility = View.GONE
+        v.visibility = if (shouldShowWidget(key)) View.VISIBLE else View.GONE
         applyKeyTouchability()
     }
 
@@ -1585,6 +1586,8 @@ class KeypadOverlay(private val context: Context) {
                 p.flags = flags
                 runCatching { wm.updateViewLayout(v, p) }
             }
+            val vis = if (shouldShowWidget(key)) View.VISIBLE else View.GONE
+            if (v.visibility != vis) v.visibility = vis
         }
         // 窗口位置/可触摸状态都定下来了，同步摇杆命中圆，旁听线程才认得出摇杆
         refreshJoyHits()
@@ -2437,6 +2440,14 @@ class KeypadOverlay(private val context: Context) {
     private fun isKeyVisible(key: KeyItem): Boolean = !(key.switchable && !oneKeyOn)
 
     /**
+     * 浮层上要不要真的画出这个按钮。
+     * 绑了物理键（键盘/手柄）的按键默认收起来——它是给外设用的，留在屏幕上既挡画面又误触；
+     * 编辑模式下永远显示，不然改都没法改。
+     */
+    private fun shouldShowWidget(key: KeyItem): Boolean =
+        !allKeysOff && (editMode || key.bindKey.isEmpty() || key.showWidget)
+
+    /**
      * 锁定键只对普通键值键生效：
      * 触摸键常态是不可触摸的穿透区，摇杆要跟随手指，鼠标键是单击动作，宏是一次性动作。
      */
@@ -2560,6 +2571,19 @@ class KeypadOverlay(private val context: Context) {
     private val hotCursorMoved = HashSet<Int>()
 
     private fun refreshEvdev() {
+        // 物理键（键盘/手柄）触发：只要有一个键绑了物理键，这条通道就得跑着
+        val needInput = keys.any { it.bindKey.isNotEmpty() }
+        if (needInput) {
+            EvdevInput.status = null
+            EvdevInput.listener = EvdevInput.Listener { _, device, key, down ->
+                onInputKey(device, key, down)
+            }
+            EvdevInput.start()
+        } else {
+            EvdevInput.listener = null
+            EvdevInput.stop()
+        }
+
         // 触控板的位移也靠旁听驱动（12/13 上窗口触摸事件会被压成几帧一条），
         // 所以只要开着虚拟鼠标，旁听就必须跑着，不能再绑在热区开关上
         if (!hotMode && !mouseOn) {
@@ -2585,6 +2609,27 @@ class KeypadOverlay(private val context: Context) {
                 "relAxis=${Build.VERSION.SDK_INT >= 28} " +
                 "screen=${screenW}x${screenH}"
         )
+    }
+
+    /** 已按下的物理键 → 键 id，防止重复 DOWN / 漏 UP */
+    private val bindHeld = HashSet<Long>()
+
+    /**
+     * 键盘/手柄上的一个键按下了：凡是绑了这个名字的按键一起触发。
+     * 旁听线程回调，统一扔回主线程走 pressKey/releaseKey，和点浮动按钮完全同一条路。
+     */
+    private fun onInputKey(device: String, key: String, down: Boolean) {
+        val targets = keys.filter { it.bindKey == key }
+        if (targets.isEmpty()) return
+        ui.post {
+            targets.forEach { k ->
+                if (down) {
+                    if (bindHeld.add(k.id)) pressKey(k)
+                } else {
+                    if (bindHeld.remove(k.id)) releaseKey(k)
+                }
+            }
+        }
     }
 
     private fun onEvdev(action: Int, id: Int, x: Float, y: Float) {
@@ -3165,6 +3210,12 @@ class KeypadOverlay(private val context: Context) {
         val etMs = view.findViewById<EditText>(R.id.etSweepMs)
         val etSpan = view.findViewById<EditText>(R.id.etPinchSpan)
         val etSize = view.findViewById<EditText>(R.id.etMapSize)
+        val spBind = view.findViewById<Spinner>(R.id.spMapBind)
+        val tvBindKey = view.findViewById<TextView>(R.id.tvMapBindKey)
+        val tvBindDevice = view.findViewById<TextView>(R.id.tvMapBindDevice)
+        val btnBind = view.findViewById<Button>(R.id.btnMapBind)
+        val cbShow = view.findViewById<CheckBox>(R.id.cbMapShow)
+        val tvDevices = view.findViewById<TextView>(R.id.tvMapDevices)
 
         tvTitle.text = getString(if (existing == null) R.string.map_add_title else R.string.map_edit_title)
         spKind.adapter = ArrayAdapter(
@@ -3209,6 +3260,66 @@ class KeypadOverlay(private val context: Context) {
         etSpan.setText((existing?.pinchSpanDp ?: 90).toString())
         etSize.setText((existing?.sizeDp ?: 56).toString())
 
+        // 触发方式：点浮层按钮，或者按键盘/手柄上的某个键
+        var bindKey = existing?.bindKey ?: ""
+        var bindDevice = existing?.bindDevice ?: ""
+        spBind.adapter = ArrayAdapter(
+            themeCtx,
+            android.R.layout.simple_spinner_dropdown_item,
+            listOf(
+                getString(R.string.map_bind_mode_widget),
+                getString(R.string.map_bind_mode_physical)
+            )
+        )
+        spBind.setSelection(if (bindKey.isEmpty()) 0 else 1)
+        cbShow.isChecked = existing?.showWidget ?: true
+
+        fun renderBind() {
+            val physical = spBind.selectedItemPosition == 1
+            tvBindKey.text = if (bindKey.isEmpty()) {
+                getString(R.string.map_bind_unset)
+            } else {
+                getString(R.string.map_bind_value, EvdevInput.prettyName(bindKey), bindKey)
+            }
+            tvBindDevice.text = if (bindDevice.isEmpty()) {
+                getString(R.string.map_bind_device_default)
+            } else {
+                getString(R.string.map_bind_device_value, bindDevice)
+            }
+            btnBind.isEnabled = physical
+            cbShow.isEnabled = physical
+            tvDevices.text = if (EvdevInput.devices.isEmpty()) {
+                getString(R.string.map_bind_devices_none)
+            } else {
+                EvdevInput.devices.joinToString("\n")
+            }
+        }
+        renderBind()
+        spBind.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, v: View?, position: Int, id: Long) = renderBind()
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
+        }
+
+        btnBind.setOnClickListener {
+            btnBind.text = getString(R.string.map_bind_waiting)
+            btnBind.isEnabled = false
+            // 学习态：先保证旁听跑着，然后等第一个按下的键（哪个设备都行）
+            EvdevInput.capture = EvdevInput.Listener { _, device, key, down ->
+                if (!down) return@Listener
+                EvdevInput.capture = null
+                ui.post {
+                    bindKey = key
+                    bindDevice = device
+                    btnBind.text = getString(R.string.map_bind_capture)
+                    btnBind.isEnabled = true
+                    renderBind()
+                    toast(getString(R.string.toast_map_bind_ok, EvdevInput.prettyName(key)))
+                }
+            }
+            refreshEvdev()
+            toast(getString(R.string.toast_map_bind_wait))
+        }
+
         var created = false
         fun commit(): KeyItem {
             val kind = spKind.selectedItemPosition.coerceIn(0, 2)
@@ -3240,6 +3351,9 @@ class KeypadOverlay(private val context: Context) {
             key.sweepMs = ms
             key.pinchSpanDp = span
             key.sizeDp = size
+            key.bindKey = if (spBind.selectedItemPosition == 1) bindKey else ""
+            key.bindDevice = if (key.bindKey.isEmpty()) "" else bindDevice
+            key.showWidget = cbShow.isChecked
             key.anchorCx = anchorCx
             key.anchorCy = anchorCy
             if (existing == null && !created) {
@@ -3253,11 +3367,14 @@ class KeypadOverlay(private val context: Context) {
         btnPick.setOnClickListener {
             val key = commit()
             KeyStore.saveKeys(context, keys)
+            EvdevInput.capture = null
             if (existing == null) {
                 addKeyWindow(key)
                 syncAnchorMarkers()
+                refreshEvdev()
             } else {
                 reloadLayout()
+                refreshEvdev()
             }
             if (!editMode) toggleEdit() else syncAnchorMarkers()
             dialog?.dismiss()
@@ -3269,13 +3386,16 @@ class KeypadOverlay(private val context: Context) {
                 .setView(view)
                 .setPositiveButton(R.string.action_save) { _, _ ->
                     val key = commit()
+                    EvdevInput.capture = null
                     KeyStore.saveKeys(context, keys)
                     if (existing == null) {
                         addKeyWindow(key)
                         syncAnchorMarkers()
+                        refreshEvdev()
                     } else {
                         reloadLayout()
                         syncAnchorMarkers()
+                        refreshEvdev()
                     }
                     toast(getString(R.string.toast_map_saved))
                 }

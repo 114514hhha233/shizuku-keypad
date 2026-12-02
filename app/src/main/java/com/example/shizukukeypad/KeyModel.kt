@@ -77,7 +77,16 @@ data class KeyItem(
     /** 滑动/缩放的时长毫秒 */
     var sweepMs: Int = 200,
     /** 双指缩放的两指初始间距（dp） */
-    var pinchSpanDp: Int = 90
+    var pinchSpanDp: Int = 90,
+    /**
+     * 物理触发键（getevent 的符号名，如 KEY_F / BTN_SOUTH）。
+     * 空 = 这个键只能点浮层上的按钮；非空 = 键盘/手柄上这个键就是它。
+     */
+    var bindKey: String = "",
+    /** 绑定时用的设备名，只用于显示（同一个键在不同设备上含义可能不同） */
+    var bindDevice: String = "",
+    /** 绑了物理键之后，浮层上还要不要显示这个按钮 */
+    var showWidget: Boolean = true
 )
 
 /** 键位目录中的一项；鼠标动作没有 keyCode，用 type 区分。
@@ -393,7 +402,10 @@ object KeyStore {
                         sweepDx = o.optDouble("sweepDx", 0.0).toFloat(),
                         sweepDy = o.optDouble("sweepDy", 0.0).toFloat(),
                         sweepMs = o.optInt("sweepMs", 200).coerceIn(40, 3000),
-                        pinchSpanDp = o.optInt("pinchSpanDp", 90).coerceIn(20, 400)
+                        pinchSpanDp = o.optInt("pinchSpanDp", 90).coerceIn(20, 400),
+                        bindKey = o.optString("bindKey", ""),
+                        bindDevice = o.optString("bindDevice", ""),
+                        showWidget = o.optBoolean("showWidget", true)
                     )
                 )
             }
@@ -435,6 +447,9 @@ object KeyStore {
                     .put("sweepDy", k.sweepDy.toDouble())
                     .put("sweepMs", k.sweepMs)
                     .put("pinchSpanDp", k.pinchSpanDp)
+                    .put("bindKey", k.bindKey)
+                    .put("bindDevice", k.bindDevice)
+                    .put("showWidget", k.showWidget)
             )
         }
         return arr

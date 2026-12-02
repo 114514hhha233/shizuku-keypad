@@ -291,6 +291,74 @@
                 android:textSize="11sp" />
         </LinearLayout>
 
+        <!-- 触发方式：浮层按钮 / 物理键盘·手柄 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:background="@drawable/dlg_card"
+            android:orientation="vertical"
+            android:padding="14dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="6dp"
+                android:letterSpacing="0.06"
+                android:text="@string/map_section_bind"
+                android:textColor="#7C8AA0"
+                android:textSize="11sp" />
+
+            <Spinner
+                android:id="@+id/spMapBind"
+                android:layout_width="match_parent"
+                android:layout_height="44dp" />
+
+            <TextView
+                android:id="@+id/tvMapBindKey"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="@string/map_bind_unset"
+                android:textColor="#111827"
+                android:textSize="14sp" />
+
+            <TextView
+                android:id="@+id/tvMapBindDevice"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:text="@string/map_bind_device_default"
+                android:textColor="#7C8AA0"
+                android:textSize="11sp" />
+
+            <Button
+                android:id="@+id/btnMapBind"
+                android:layout_width="match_parent"
+                android:layout_height="44dp"
+                android:layout_marginTop="10dp"
+                android:text="@string/map_bind_capture" />
+
+            <CheckBox
+                android:id="@+id/cbMapShow"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:checked="true"
+                android:text="@string/map_bind_show"
+                android:textColor="#111827"
+                android:textSize="13sp" />
+
+            <TextView
+                android:id="@+id/tvMapDevices"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="@string/map_bind_devices_none"
+                android:textColor="#7C8AA0"
+                android:textSize="10sp" />
+        </LinearLayout>
+
         <!-- 外观 -->
         <LinearLayout
             android:layout_width="match_parent"

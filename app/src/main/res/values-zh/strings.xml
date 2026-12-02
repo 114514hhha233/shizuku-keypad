@@ -394,4 +394,17 @@
     <string name="map_repeat_value">默认连点间隔：%1$d 毫秒</string>
     <string name="map_hold_value">默认长按延时：%1$d 毫秒</string>
     <string name="map_sweep_value">默认滑动时长：%1$d 毫秒</string>
+    <string name="map_section_bind">触发方式</string>
+    <string name="map_bind_mode_widget">浮层按钮（点屏幕上的键）</string>
+    <string name="map_bind_mode_physical">物理键（键盘 / 手柄）</string>
+    <string name="map_bind_unset">还没绑物理键</string>
+    <string name="map_bind_value">已绑定：%1$s（%2$s）</string>
+    <string name="map_bind_device_default">按一下要绑的键，设备会自动认出来</string>
+    <string name="map_bind_device_value">设备：%1$s</string>
+    <string name="map_bind_capture">按一下要绑的键</string>
+    <string name="map_bind_waiting">等待按键…</string>
+    <string name="map_bind_show">在浮层上也显示这个按钮</string>
+    <string name="map_bind_devices_none">暂未发现键盘 / 手柄（插上后再打开这个对话框）</string>
+    <string name="toast_map_bind_wait">现在按一下键盘或手柄上的键</string>
+    <string name="toast_map_bind_ok">已绑定：%1$s</string>
 </resources>

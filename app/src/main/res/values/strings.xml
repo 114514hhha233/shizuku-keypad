@@ -393,4 +393,17 @@
     <string name="map_repeat_value">Default repeat interval: %1$d ms</string>
     <string name="map_hold_value">Default long-press delay: %1$d ms</string>
     <string name="map_sweep_value">Default swipe duration: %1$d ms</string>
+    <string name="map_section_bind">Trigger</string>
+    <string name="map_bind_mode_widget">On-screen button (tap the key)</string>
+    <string name="map_bind_mode_physical">Physical key (keyboard / gamepad)</string>
+    <string name="map_bind_unset">No physical key bound yet</string>
+    <string name="map_bind_value">Bound to: %1$s (%2$s)</string>
+    <string name="map_bind_device_default">Press the key you want; the device is detected automatically</string>
+    <string name="map_bind_device_value">Device: %1$s</string>
+    <string name="map_bind_capture">Press a key to bind</string>
+    <string name="map_bind_waiting">Waiting for a key…</string>
+    <string name="map_bind_show">Also show this button on the overlay</string>
+    <string name="map_bind_devices_none">No keyboard / gamepad detected yet (plug it in, then reopen this dialog)</string>
+    <string name="toast_map_bind_wait">Now press a key on your keyboard or gamepad</string>
+    <string name="toast_map_bind_ok">Bound to %1$s</string>
 </resources>
