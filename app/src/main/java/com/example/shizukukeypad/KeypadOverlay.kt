@@ -420,7 +420,18 @@ class KeypadOverlay(private val context: Context) {
 
     /** 按键外观：深色半透明底 + 白色边框，按下不变色；形状可选圆角方 / 圆形 */
     private fun keyBackground(key: KeyItem): GradientDrawable =
-        if (key.type == KeyType.ANCHOR) {
+        if (key.type == KeyType.COMBO) {
+            // 复合键：青边 + 更扁的胶囊，一眼能从一堆方键里认出来「这个键还带滑动」
+            if (key.shape == 1) {
+                GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(0xD9112A2E.toInt())
+                    setStroke(dp(2), 0xFF35C9D6.toInt())
+                }
+            } else {
+                rounded(0xD9112A2E.toInt(), 22, 0xFF35C9D6.toInt(), 2)
+            }
+        } else if (key.type == KeyType.ANCHOR) {
             // 指托画得更淡：它没有键值，只是个占位区域
             if (key.shape == 1) {
                 GradientDrawable().apply {
@@ -443,7 +454,17 @@ class KeypadOverlay(private val context: Context) {
 
     /** 按下时的外观：略微变灰 */
     private fun keyBackgroundPressed(key: KeyItem): GradientDrawable =
-        if (key.shape == 1) {
+        if (key.type == KeyType.COMBO) {
+            if (key.shape == 1) {
+                GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(0xE62E6E77.toInt())
+                    setStroke(dp(2), 0xFFB6F1F6.toInt())
+                }
+            } else {
+                rounded(0xE62E6E77.toInt(), 22, 0xFFB6F1F6.toInt(), 2)
+            }
+        } else if (key.shape == 1) {
             GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
                 setColor(0xE6505050.toInt())
@@ -1558,8 +1579,14 @@ class KeypadOverlay(private val context: Context) {
                 } else {
                     key.label
                 }
+                // 复合键键面加一个滑动符号，和普通方键区分开
+                if (key.type == KeyType.COMBO && !text.startsWith("⇢")) text = "⇢ $text"
                 setTextColor(Color.WHITE)
-                textSize = if (key.type.isMouse) 11f else 15f
+                textSize = when {
+                    key.type == KeyType.COMBO -> 12f
+                    key.type.isMouse -> 11f
+                    else -> 15f
+                }
                 gravity = Gravity.CENTER
                 background = keyBackground(key)
                 isClickable = true
@@ -1610,7 +1637,8 @@ class KeypadOverlay(private val context: Context) {
             val key = keys.firstOrNull { it.id == id } ?: return@forEach
             val p = v.layoutParams as? WindowManager.LayoutParams ?: return@forEach
             val hotKey = hotMode &&
-                (key.type == KeyType.KEY || key.type.isMouse || key.type == KeyType.JOYSTICK)
+                (key.type == KeyType.KEY || key.type.isMouse ||
+                    key.type == KeyType.JOYSTICK || key.type == KeyType.COMBO)
             val passthrough = !editMode && (key.type == KeyType.TOUCH || hotKey)
             val flags = if (passthrough) {
                 p.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
@@ -2892,6 +2920,9 @@ class KeypadOverlay(private val context: Context) {
         ui.post { handleHotTouch(action, id, x, y) }
     }
 
+    /** 热区里按下「按住+滑动」的手指：fingerId → 键 id，MOVE 要靠它继续喂位移 */
+    private val hotCombos = HashMap<Int, Long>()
+
     private fun handleHotTouch(action: Int, id: Int, x: Float, y: Float) {
         if (editMode || allKeysOff) return
         // 触控板的位移已经在 onEvdev 里按旁听线程处理完了，这里只管热区按键
@@ -2905,6 +2936,7 @@ class KeypadOverlay(private val context: Context) {
                 holdOwnerId = -1
                 setMouseLeftHeld(false, "全屏抬手")
             }
+            hotCombos.remove(id)
             // 摇杆：抬手就松开方向和触点，摇杆头弹回中心
             hotJoys.remove(id)?.let { kid ->
                 keys.firstOrNull { it.id == kid }?.let { k -> releaseKey(k) }
@@ -2929,6 +2961,12 @@ class KeypadOverlay(private val context: Context) {
             // 这根手指按在摇杆上：位移全部喂给摇杆，不再当全屏拖动
             hotJoys[id]?.let { kid ->
                 keys.firstOrNull { it.id == kid }?.let { k -> joyMove(k, x, y) }
+                return
+            }
+            // 按住+滑动：这根手指按住期间的所有位移都喂给输出点（热区下手指本来直通游戏，
+            // 我们只是同时移动注入的触点，所以"按住 + 滑屏"在热区里也能成立）
+            hotCombos[id]?.let { kid ->
+                keys.firstOrNull { it.id == kid }?.let { k -> comboMove(k, x, y) }
                 return
             }
             val last = hotCursorLast[id] ?: return
@@ -2972,7 +3010,7 @@ class KeypadOverlay(private val context: Context) {
         }
         var hitKey = false
         keys.forEach { k ->
-            if ((k.type != KeyType.KEY && !k.type.isMouse) || !isKeyVisible(k)) return@forEach
+            if ((k.type != KeyType.KEY && !k.type.isMouse && k.type != KeyType.COMBO) || !isKeyVisible(k)) return@forEach
             if (hotPointers.containsKey(k.id)) return@forEach
             val v = keyViews[k.id] ?: return@forEach
             v.getLocationOnScreen(loc)
@@ -2990,6 +3028,7 @@ class KeypadOverlay(private val context: Context) {
                     // 云游戏鼠标下鼠标键也走正常按下路径：长按才能转成「按住」，
                     // 这样热区里也能「按住开火 + 别的手指滑屏」
                     pressKey(k, x, y)
+                    if (k.type == KeyType.COMBO) hotCombos[id] = k.id
                 }
             }
         }
@@ -3008,6 +3047,7 @@ class KeypadOverlay(private val context: Context) {
     }
 
     private fun releaseHotKeys() {
+        hotCombos.clear()
         // 摇杆也在热区里：关开关 / 进编辑 / 隐藏时一起松开，避免游戏里卡着方向
         val joys = hotJoys.values.toList()
         hotJoys.clear()

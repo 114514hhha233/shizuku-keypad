@@ -28,7 +28,7 @@ android {
         applicationId = "com.example.shizukukeypad"
         minSdk = 26
         targetSdk = 34
-        versionCode = 67
+        versionCode = 68
         versionName = "1.75"
     }
 

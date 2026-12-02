@@ -40,8 +40,8 @@
     <string name="mouse_gain_label_default">Mouse sensitivity: 150%</string>
     <string name="touch_gain_label">Touch-mode sensitivity (emulator): %1$d%%</string>
     <string name="mouse_output_title">Mouse output</string>
-    <string name="mouse_output_desc">Pick the wrong one and the cursor will not follow or clicks do nothing. Switching takes effect immediately.</string>
-    <string name="mouse_output_relative">Relative (default) - normal apps, desktop</string>
+    <string name="mouse_output_desc">Two modes, one question: how the cursor is pushed. Switching takes effect immediately; a wrong pick shows up as a cursor that does not follow, or clicks that do nothing.</string>
+    <string name="mouse_output_relative">Relative (default) - cloud gaming / streaming / desktop</string>
     <string name="mouse_output_direct">Direct - cursor follows your finger, drag anywhere</string>
     <string name="mouse_output_touch">Touchpad - Android PC emulators with their own cursor</string>
     <string name="touch_gain_label_default">Touch-mode sensitivity (emulator): 100%</string>
@@ -87,7 +87,22 @@
     <string name="mouse_relative_desc">On: the touchpad only produces movement deltas, and every injected mouse event carries a relative axis the way a real mouse does \u2014 that is what pointer-capturing targets read\nOff: nothing changes; \u201cCloud-gaming mouse (pass-through)\u201d keeps winning when it is on\nTurn this on for Winlator / GameHub / GameNative and streaming clients where the cursor would not follow</string>
     <string name="mouse_guide_entry">How to move the cursor? 60-second guide ›</string>
     <string name="help_q9_title">Moving the mouse: three ways</string>
-    <string name="help_q9_body">There is one cursor. All three ways share its position and can be enabled together.\n\n1. Touchpad (toolbar ↖)\nA small pad appears on screen: drag on it and the cursor moves relatively, with the sensitivity slider applied. A tap without dragging is a left click; while the left button is held, a tap releases it. Best when you want fine aiming without covering the view.\n\n2. Full-screen tracking (toolbar ◈ Multi-touch)\nWith multi-touch on, the whole screen is the pad: the cursor follows your finger 1:1. It is driven by listening to the touch screen, so the game still receives native touches. Best for cloud gaming; your finger does cover the view.\n\n3. Mouse joystick (third joystick mode \"mouse\")\nThe stick surface itself is the pad: press to hold, slide to move. One finger does \"hold to fire + aim\". What the hold injects is configurable (left/right/middle button or a custom key code). Best for FPS.\n\nNote: positions are 1:1 only while \"Cloud-game mouse (direct coordinates)\" is on. With it off, both the touchpad and the full-screen path move relatively and the sensitivity slider applies.</string>
+    <string name="help_q9_body">The two modes only differ in how the cursor gets pushed.
+
+1. Relative (default)
+No touch injection: only relative mouse events are sent, so the target computes the cursor itself. It never steals touches and the game still receives native touches.
+It fits more than it sounds: desktop and normal apps, plus anything with its own cursor logic - cloud gaming and streaming clients (Gain/ToDesk/Moonlight/Steam Link and the like), Windows emulators, remote desktop.
+Rule of thumb: if the target already shows a pointer, or turns mouse events into camera movement, use this one.
+
+2. Touchpad
+Injects a finger on screen and drags it to move the cursor, so it only works where the target reacts to touch: Android PC emulators with their own cursor, or games that turn touch drags into camera movement.
+The cost is that it holds the touch stream, so real fingers cannot swipe at the same time.
+
+3. Note: with Cloud mouse (absolute) on, touchpad and full-screen follow become 1:1 absolute - the cursor goes where the finger is, no accumulation, no gain.
+
+4. Mouse joystick (third mode of the joystick): the pad itself is a touchpad - press to hold, drag to move, one finger does "hold fire + aim".
+
+Two symptoms of the wrong pick: the cursor does not follow at all (relative needed, touchpad chosen), or clicks do nothing (target ignores synthetic touches, relative needed).</string>
     <string name="help_q8_title">Mouse in cloud gaming / hold fire + slide</string>
     <string name="help_q8_body">Turn on the mouse pad (\u2196) and Multi-touch (\u25c8) in the toolbar first, then enable \"Cloud-gaming mouse (pass-through)\" on the main screen.\n\u00b7 The cursor follows your finger 1:1 \u2014 no accumulation, no sensitivity boost.\n\u00b7 Full-screen tracking rides on the Multi-touch touch-listening path: the whole screen drives the cursor while touches still reach the game, unlike the old full-screen touch layer that ate them.\n\u00b7 The left button becomes holdable: keep it pressed for 450ms to hold, it stays held after you lift; tap it again to release.\n\u00b7 A joystick can be set to \u201cMouse mode\u201d: the pad itself is the touchpad \u2014 press to hold the left button, slide to move the cursor, so a single finger does \u201chold fire + slide\u201d.</string>
     <string name="help_q6_body">Tap “Edit” in the toolbar to drag keys; tap a key to change its key code, label, size, shape, injection method, or delete it.\n“＋” adds keys: letters, digits, F1-F12, arrows, numpad and mouse buttons are built in. “Macro” binds a key sequence to one key.</string>
